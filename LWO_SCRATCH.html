@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LWO Scratch</title>
+<style>
+:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111412;color:#eef0e9;accent-color:#c5f07d}
+*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:clamp(16px,4vw,48px)}
+header,.transport,.label-line{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{margin:0;font-size:clamp(26px,5vw,48px);letter-spacing:-.06em}
+button,.file,select{font:inherit;color:inherit;background:#292f28;border:1px solid #525d4f;border-radius:6px;padding:9px 13px;cursor:pointer}
+.file{background:#c5f07d;color:#171d12;font-weight:700}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.file:focus-within{outline:2px solid white;outline-offset:3px}
+.status,.hint,output{color:#b3bdae;font-size:.875rem}.status{min-height:1.4em}.wave{display:block;width:100%;height:112px;background:#191f19;border:1px solid #3b4738;border-radius:8px;cursor:crosshair;touch-action:none}
+.transport{justify-content:flex-start;flex-wrap:wrap;margin:12px 0 22px}.deck{display:grid;grid-template-columns: minmax(0,1.25fr) minmax(235px,1fr);gap:16px}
+.panel{background:#1a1e1a;border:1px solid #3a4338;border-radius:12px;padding:20px}.platter-panel{display:grid;justify-items:center;align-content:center}
+.record{width:min(100%,330px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;touch-action:none;user-select:none;cursor:grab;border:6px solid #30382f;box-shadow:0 6px 18px #080a08;background:repeating-radial-gradient(circle,#141815 0 3px,#252b25 4px 5px,#101310 6px 8px)}
+.record.grabbed{cursor:grabbing;border-color:#a4cc63}.record b{display:grid;place-items:center;position:relative;width:39%;aspect-ratio:1;border-radius:50%;background:#c5f07d;color:#151b11;font-size:clamp(12px,2.2vw,22px);letter-spacing:.12em}.record b:before{content:'';position:absolute;top:9%;width:3px;height:18%;background:#151b11}
+h2{font-size:1rem;margin:0 0 16px}.control{display:block;margin:0 0 18px}.control input{width:100%;margin:8px 0 0}.hint{margin-bottom:0;text-align:center}.panel .hint{text-align:left}.platter-panel .hint{text-align:center}kbd{border:1px solid #606c5e;border-radius:4px;padding:1px 5px}button:focus-visible,canvas:focus-visible{outline:2px solid #c5f07d;outline-offset:3px}
+@media(max-width:610px){.deck{grid-template-columns:1fr}.record{width:min(72vw,290px)}}
+</style>
+<main>
+<header><h1>LWO Scratch</h1><label class="file">Load sample<input id="file" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg"></label></header>
+<p class="status" id="status" role="status">Demo scratch ready. Press Play or drag the record.</p>
+<canvas class="wave" id="wave" tabindex="0" role="slider" aria-label="Cue position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
+<div class="transport">
+<button id="play" type="button">Play</button><button id="cue" type="button">Jump to cue</button><output id="cueTime"></output>
+</div>
+<section class="deck" aria-label="Scratch deck">
+<div class="panel platter-panel">
+<div class="record" id="record" aria-label="Virtual record"><b id="disc">LWO</b></div>
+<p class="hint">Drag right to play forward, left to reverse.</p>
+</div>
+<div class="panel">
+<h2>Deck controls</h2>
+<label class="control"><span class="label-line">Playback speed <output id="speedValue"></output></span><input id="speed" type="range" min=".25" max="2" step=".01" value="1"></label>
+<label class="control"><span class="label-line">Vinyl pitch <output id="pitchValue"></output></span><input id="pitch" type="range" min="-12" max="12" step="1" value="0"></label>
+<label class="control"><span class="label-line">Crossfader <output id="faderValue"></output></span><input id="fader" type="range" min="0" max="1" step=".001" value="1"></label>
+<label class="control"><span class="label-line">Cut sharpness <output id="sharpValue"></output></span><input id="sharp" type="range" min="0" max="1" step=".01" value=".65"></label>
+<label class="label-line">On release <select id="release"><option value="resume">Resume playback</option><option value="stop">Stop</option></select></label>
+<p class="hint">Hold <kbd>X</kbd> to cut. Click the waveform to set the cue.</p>
+</div>
+</section>
+</main>
+<script id="processor" type="text/plain">
+class ScratchProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.channels = [];
+    this.position = 0;
+    this.rate = 0;
+    this.gain = 0;
+    this.transport = false;
+    this.held = false;
+    this.fader = 1;
+    this.sharpness = 0.65;
+    this.normalRate = 1;
+    this.motionRate = 0;
+    this.motionEnds = 0;
+    this.reportAt = 0;
+    this.rateStep = 1 - Math.exp(-1 / (0.003 * sampleRate));
+    this.gainStep = 1 - Math.exp(-1 / (0.0008 * sampleRate));
+    this.port.onmessage = ({data}) => {
+      switch (data.type) {
+        case 'sample':
+          this.channels = data.channels;
+          this.position = 0;
+          this.transport = false;
+          this.held = false;
+          this.rate = 0;
+          this.gain = 0;
+          break;
+        case 'seek':
+          this.position = data.position;
+          this.gain = 0;
+          break;
+        case 'transport':
+          this.transport = data.playing;
+          break;
+        case 'grab':
+          this.held = true;
+          this.motionRate = 0;
+          this.motionEnds = 0;
+          break;
+        case 'move':
+          this.motionRate = data.rate;
+          this.motionEnds = currentFrame + Math.round(data.duration * sampleRate);
+          break;
+        case 'release':
+          this.held = false;
+          this.transport = data.playing;
+          break;
+        case 'controls':
+          this.normalRate = data.normalRate;
+          this.fader = data.fader;
+          this.sharpness = data.sharpness;
+          break;
+      }
+    };
+  }
+
+  process(inputs, [output]) {
+    const length = this.channels[0]?.length ?? 0;
+    if (length === 0) return true;
+    const width = 1 - 0.975 * this.sharpness;
+    const level = Math.min(1, this.fader / width);
+    for (let i = 0; i < output[0].length; i++) {
+      const targetRate = this.held
+        ? (currentFrame + i < this.motionEnds ? this.motionRate : 0)
+        : (this.transport ? this.normalRate : 0);
+      this.rate += (targetRate - this.rate) * this.rateStep;
+      const speed = Math.abs(this.rate);
+      const edge = this.rate < 0 ? this.position : length - 1 - this.position;
+      const targetGain = level * Math.min(1, speed / 0.025, edge / Math.max(1, 48 * speed));
+      this.gain += (targetGain - this.gain) * this.gainStep;
+
+      const index = Math.floor(this.position);
+      const next = Math.min(index + 1, length - 1);
+      const fraction = this.position - index;
+      for (let channel = 0; channel < output.length; channel++) {
+        const data = this.channels[channel] ?? this.channels[0];
+        output[channel][i] = (data[index] + (data[next] - data[index]) * fraction) * this.gain;
+      }
+      this.position = Math.max(0, Math.min(length - 1, this.position + this.rate));
+      if (this.transport && !this.held && this.position >= length - 1) this.transport = false;
+    }
+    if (currentFrame >= this.reportAt) {
+      this.reportAt = currentFrame + sampleRate / 50;
+      this.port.postMessage({position: this.position, playing: this.transport});
+    }
+    return true;
+  }
+}
+registerProcessor('scratch-deck', ScratchProcessor);
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const wave = $('wave');
+const record = $('record');
+const status = $('status');
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+let audio, deck, startup, gesture;
+let sound = makeDemo(44100);
+let name = 'Demo scratch';
+let sampleRate = 44100;
+let cue = 0.16 * sampleRate;
+let position = 0;
+let playing = false;
+let cut = false;
+let loadVersion = 0;
+let envelope = makeEnvelope(sound);
+let transportChangedAt = -Infinity;
+
+function makeDemo(rate) {
+  const data = new Float32Array(rate * 2);
+  let seed = 103;
+  for (let i = 0; i < data.length; i++) {
+    const t = i / rate;
+    const phase = (t - 0.16 + 2) % 0.56;
+    const attack = Math.min(1, phase / 0.012);
+    const decay = Math.max(0, 1 - phase / 0.43) ** 2;
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
+    const buzz = Math.tanh(2.4 * (Math.sin(2 * Math.PI * (118 * t + 5 * Math.sin(2 * t))) +
+      0.32 * Math.sin(2 * Math.PI * 475 * t)));
+    data[i] = attack * decay * (0.47 * buzz + 0.16 * (seed / 2147483648 - 1));
+  }
+  return [data];
+}
+
+function makeEnvelope(channels) {
+  const pixels = 1024;
+  const length = channels[0].length;
+  const peaks = new Float32Array(pixels);
+  for (let x = 0; x < pixels; x++) {
+    const start = Math.floor(x * length / pixels);
+    const end = Math.max(start + 1, Math.floor((x + 1) * length / pixels));
+    for (const channel of channels) {
+      for (let i = start; i < end; i++) peaks[x] = Math.max(peaks[x], Math.abs(channel[i]));
+    }
+  }
+  return peaks;
+}
+
+function send(type, data = {}) {
+  deck?.port.postMessage({type, ...data});
+}
+
+function controls() {
+  const speed = Number($('speed').value);
+  const pitch = Number($('pitch').value);
+  const fader = cut ? 0 : Number($('fader').value);
+  const sharpness = Number($('sharp').value);
+  $('speedValue').textContent = speed.toFixed(2) + '×';
+  $('pitchValue').textContent = (pitch > 0 ? '+' : '') + pitch + ' st';
+  $('faderValue').textContent = cut ? 'Cut' : Math.round(fader * 100) + '%';
+  $('sharpValue').textContent = Math.round(sharpness * 100) + '%';
+  send('controls', {normalRate: speed * 2 ** (pitch / 12), fader, sharpness});
+}
+
+function seek(frame) {
+  position = clamp(frame, 0, sound[0].length - 1);
+  send('seek', {position});
+  draw();
+}
+
+function setPlaying(value, type = 'transport') {
+  playing = value;
+  transportChangedAt = performance.now();
+  send(type, {playing});
+  $('play').textContent = playing ? 'Pause' : 'Play';
+}
+
+async function startAudio() {
+  if (!startup) {
+    startup = (async () => {
+      audio = new AudioContext({latencyHint:'interactive'});
+      const url = URL.createObjectURL(new Blob([document.getElementById("processor").textContent], {type:'text/javascript'}));
+      try {
+        await Promise.all([audio.resume(), audio.audioWorklet.addModule(url)]);
+        const oldRate = sampleRate;
+        sampleRate = audio.sampleRate;
+        cue *= sampleRate / oldRate;
+        position *= sampleRate / oldRate;
+        sound = makeDemo(sampleRate);
+        envelope = makeEnvelope(sound);
+        deck = new AudioWorkletNode(audio, 'scratch-deck', {outputChannelCount:[2]});
+        deck.port.onmessage = ({data}) => {
+          position = data.position;
+          if (performance.now() - transportChangedAt > 80 && data.playing !== playing) {
+            playing = data.playing;
+            $('play').textContent = playing ? 'Pause' : 'Play';
+          }
+          draw();
+        };
+        deck.connect(audio.destination);
+        send('sample', {channels:sound});
+        send('seek', {position});
+        controls();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    })().catch((error) => {
+      status.textContent = 'Audio could not start. Try opening this file in Edge or Chrome.';
+      audio?.close().catch(() => {});
+      startup = undefined;
+      throw error;
+    });
+  }
+  await startup;
+  if (audio.state !== 'running') await audio.resume();
+}
+
+function draw() {
+  const bounds = wave.getBoundingClientRect();
+  const scale = devicePixelRatio || 1;
+  const width = Math.round(bounds.width * scale);
+  const height = Math.round(bounds.height * scale);
+  if (wave.width !== width) wave.width = width;
+  if (wave.height !== height) wave.height = height;
+  const ctx = wave.getContext('2d');
+  const middle = height / 2;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = '#526650';
+  ctx.fillRect(0, middle, width, scale);
+  ctx.strokeStyle = '#91ad81';
+  ctx.beginPath();
+  for (let i = 0; i < envelope.length; i++) {
+    const x = i * width / envelope.length;
+    const y = envelope[i] * middle * 0.92;
+    ctx.moveTo(x, middle - y);
+    ctx.lineTo(x, middle + y);
+  }
+  ctx.stroke();
+  const max = Math.max(1, sound[0].length - 1);
+  ctx.fillStyle = '#ffb778';
+  ctx.fillRect(Math.min(width - scale, cue / max * width), 0, 2 * scale, height);
+  ctx.fillStyle = '#d7ffa0';
+  ctx.fillRect(Math.min(width - scale, position / max * width), 0, scale, height);
+  $('disc').style.transform = 'rotate(' + (position / sampleRate * 200 % 360) + 'deg)';
+  $('cueTime').textContent = 'Cue ' + (cue / sampleRate).toFixed(2) + ' s';
+  wave.setAttribute('aria-valuenow', Math.round(cue / max * 100));
+}
+
+function setCue(frame) {
+  cue = clamp(frame, 0, sound[0].length - 1);
+  seek(cue);
+}
+
+wave.addEventListener('pointerdown', (event) => {
+  const bounds = wave.getBoundingClientRect();
+  setCue((event.clientX - bounds.left) / bounds.width * (sound[0].length - 1));
+});
+wave.addEventListener('keydown', (event) => {
+  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+    event.preventDefault();
+    setCue(cue + (event.key === 'ArrowLeft' ? -1 : 1) * sampleRate * 0.01);
+  }
+});
+$('cue').addEventListener('click', () => seek(cue));
+$('play').addEventListener('click', async () => {
+  try {
+    await startAudio();
+    if (!playing && position >= sound[0].length - 1) seek(cue);
+    setPlaying(!playing);
+  } catch {
+    // startAudio provides the error message.
+  }
+});
+
+record.addEventListener('pointerdown', async (event) => {
+  if (gesture || event.button !== 0) return;
+  event.preventDefault();
+  const active = {id:event.pointerId, x:event.clientX, time:event.timeStamp, ready:false};
+  gesture = active;
+  record.setPointerCapture(event.pointerId);
+  record.classList.add('grabbed');
+  try {
+    await startAudio();
+    if (gesture !== active) return;
+    active.ready = true;
+    send('grab');
+  } catch {
+    endGesture(event, true);
+  }
+});
+record.addEventListener('pointermove', (event) => {
+  if (gesture?.id !== event.pointerId) return;
+  const dt = clamp((event.timeStamp - gesture.time) / 1000, 0.004, 0.05);
+  const dx = event.clientX - gesture.x;
+  gesture.x = event.clientX;
+  gesture.time = event.timeStamp;
+  if (gesture.ready) {
+    const seconds = dx / record.clientWidth * 0.85;
+    send('move', {rate:clamp(seconds / dt, -8, 8), duration:dt});
+  }
+});
+function endGesture(event, canceled = false) {
+  if (gesture?.id !== event.pointerId) return;
+  if (gesture.ready) setPlaying(!canceled && $('release').value === 'resume', 'release');
+  gesture = undefined;
+  record.classList.remove('grabbed');
+}
+record.addEventListener('pointerup', (event) => endGesture(event));
+record.addEventListener('pointercancel', (event) => endGesture(event, true));
+record.addEventListener('lostpointercapture', (event) => endGesture(event, true));
+
+for (const id of ['speed', 'pitch', 'fader', 'sharp']) $(id).addEventListener('input', controls);
+window.addEventListener('keydown', (event) => {
+  if (event.code !== 'KeyX' || event.altKey || event.ctrlKey || event.metaKey || cut) return;
+  cut = true;
+  controls();
+});
+window.addEventListener('keyup', (event) => {
+  if (event.code !== 'KeyX' || !cut) return;
+  cut = false;
+  controls();
+});
+window.addEventListener('blur', () => {
+  if (gesture) endGesture({pointerId:gesture.id}, true);
+  if (cut) {
+    cut = false;
+    controls();
+  }
+});
+
+$('file').addEventListener('change', async (event) => {
+  const file = event.target.files[0];
+  event.target.value = '';
+  if (!file) return;
+  const version = ++loadVersion;
+  if (file.size > 64 * 1024 * 1024) {
+    status.textContent = 'Choose an audio file under 64 MB. Still loaded: ' + name;
+    return;
+  }
+  status.textContent = 'Loading ' + file.name + '…';
+  try {
+    await startAudio();
+    const decoded = await audio.decodeAudioData(await file.arrayBuffer());
+    if (version !== loadVersion) return;
+    if (decoded.length < 2 || decoded.duration > 120) throw new Error('Use a sample up to two minutes long.');
+    const channels = Array.from({length:Math.min(2, decoded.numberOfChannels)}, (_, index) =>
+      decoded.getChannelData(index).slice());
+    const peaks = makeEnvelope(channels);
+    if (gesture) endGesture({pointerId:gesture.id}, true);
+    sound = channels;
+    envelope = peaks;
+    name = file.name;
+    cue = 0;
+    setPlaying(false);
+    send('sample', {channels});
+    seek(0);
+    status.textContent = name + ' · ' + decoded.duration.toFixed(2) + ' s';
+  } catch (error) {
+    if (version === loadVersion) status.textContent = 'Could not load ' + file.name + '. ' +
+      error.message + ' Still loaded: ' + name;
+  }
+});
+controls();
+seek(cue);
+new ResizeObserver(draw).observe(wave);
+</script>
+</html>
+
+
