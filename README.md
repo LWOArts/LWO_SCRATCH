@@ -39,4 +39,9 @@ Two decks, effects, independent pitch and time processing, and validation in add
 
 ## Status
 
-Project brief established. The playable prototype and compiled VST3 are pending.
+Two browser prototypes are available for comparison. Open either one in Chrome or Edge; nothing needs installing.
+
+- [`LWO_SCRATCH.html`](LWO_SCRATCH.html): single-deck prototype (milestone 1).
+- [`claude-prototype/prototype.html`](claude-prototype/prototype.html): single-deck prototype plus the pattern engine (milestones 1 and most of 2). Its notes, with proposed answers to the open decisions above, are in [`claude-prototype/NOTES.md`](claude-prototype/NOTES.md).
+
+The compiled VST3 is pending.
