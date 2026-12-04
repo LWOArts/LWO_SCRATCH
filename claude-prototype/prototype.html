@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LWO Scratch Prototype</title>
+<style>
+:root{--bg:#111316;--panel:#1a1d22;--line:#2c3038;--text:#e6e8eb;--dim:#8b929c;--accent:#ff6a2b;--accent2:#3fc1c9;--ok:#7bd88f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+body{user-select:none;-webkit-user-select:none}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:15px;margin:0;letter-spacing:.12em;font-weight:700}
+h1 span{color:var(--accent)}
+.dim{color:var(--dim)}
+.wrap{padding:12px 16px;max-width:1200px;margin:0 auto}
+button,select{background:#23272e;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#454b56}
+button.on{background:var(--accent);border-color:var(--accent);color:#111}
+button.rec.on{background:#e5484d;border-color:#e5484d;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+#wave{width:100%;height:80px;display:block;background:var(--panel);border-radius:8px;cursor:crosshair;touch-action:none}
+.main{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:16px;margin-top:12px}
+@media (max-width:760px){.main{grid-template-columns:1fr}}
+.deck{display:flex;flex-direction:column;gap:12px}
+#rec{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:grab}
+#rec.grab{cursor:grabbing}
+.panel{background:var(--panel);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row label{display:flex;align-items:center;gap:6px}
+.ctl{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:8px}
+.ctl output{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sect{font-size:11px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+#fader{position:relative;height:44px;background:#0c0d10;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:ew-resize}
+#fader .slot{position:absolute;left:14px;right:14px;top:50%;height:4px;margin-top:-2px;background:#2c3038;border-radius:2px}
+#knob{position:absolute;top:4px;width:26px;height:34px;margin-left:-13px;background:#d9dde3;border-radius:4px;box-shadow:0 2px 6px #0008}
+#knob::after{content:"";position:absolute;left:12px;top:4px;bottom:4px;width:2px;background:#111}
+.fl{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+#gainbar{height:4px;background:var(--ok);border-radius:2px;width:0}
+#lanes{width:100%;height:140px;display:block;background:var(--panel);border-radius:8px;margin-top:12px}
+.keys{margin-top:10px;color:var(--dim);font-size:12px}
+kbd{background:#23272e;border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px Consolas,monospace;color:var(--text)}
+#start{position:fixed;inset:0;background:#000c;display:flex;align-items:center;justify-content:center;z-index:9}
+#start button{font-size:18px;padding:16px 28px;background:var(--accent);color:#111;border:0}
+#drop{position:fixed;inset:0;border:3px dashed var(--accent);display:none;pointer-events:none;z-index:8}
+.stat{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+<div id="start"><button id="startBtn">Start audio</button></div>
+<div id="drop"></div>
+<header>
+  <h1>LWO<span>_</span>SCRATCH <span class="dim" style="font-weight:400;letter-spacing:0">prototype</span></h1>
+  <button id="loadBtn">Load sample…</button><input id="file" type="file" accept="audio/*" hidden>
+  <span id="sampleName" class="dim">—</span>
+  <span id="status" class="dim"></span>
+  <span style="flex:1"></span>
+  <span id="midiStat" class="dim">MIDI: off</span>
+  <span id="lat" class="dim"></span>
+</header>
+
+<div class="wrap">
+  <canvas id="wave" title="Click / tap to set cue"></canvas>
+
+  <div class="main">
+    <div class="deck">
+      <canvas id="rec"></canvas>
+      <div class="panel">
+        <div class="sect">Crossfader</div>
+        <div id="fader"><div class="slot"></div><div id="knob"></div></div>
+        <div class="fl"><span>OPEN</span><span id="gainTxt">gain 1.00</span><span>CUT</span></div>
+        <div id="gainbar"></div>
+        <div class="ctl"><span>Cut sharpness</span><input id="curve" type="range" min="0" max="1" step="0.01" value="0.9"><output id="curveO"></output></div>
+        <div class="row">
+          <label><input id="hamster" type="checkbox"> Reverse (hamster)</label>
+          <button id="learn">MIDI learn fader</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="panel">
+        <div class="sect">Transport</div>
+        <div class="row">
+          <button id="play">▶ Start</button>
+          <button id="cueBtn">Cue</button>
+          <span class="dim">Release:</span>
+          <label><input type="radio" name="rel" value="resume" checked> resume</label>
+          <label><input type="radio" name="rel" value="stop"> stop</label>
+          <span style="flex:1"></span>
+          <span class="stat dim" id="speedTxt">speed 0.00×</span>
+        </div>
+        <div class="ctl"><span>Pitch</span><input id="pitch" type="range" min="-1" max="1" step="0.001" value="0"><output id="pitchO"></output></div>
+        <div class="row"><span class="dim">Range</span>
+          <select id="range"><option value="0.08">±8%</option><option value="0.16">±16%</option><option value="0.5">±50%</option></select>
+          <button id="pitchReset">Reset pitch</button>
+        </div>
+        <div class="ctl"><span>Motor start</span><input id="startT" type="range" min="0.02" max="1.5" step="0.01" value="0.15"><output id="startTO"></output></div>
+        <div class="ctl"><span>Motor brake</span><input id="brakeT" type="range" min="0.02" max="2" step="0.01" value="0.35"><output id="brakeTO"></output></div>
+        <div class="ctl"><span>Volume</span><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><output id="volO"></output></div>
+      </div>
+
+      <div class="panel">
+        <div class="sect">Hand</div>
+        <div class="row"><span class="dim">Mapping</span>
+          <select id="mapping"><option value="circ">Circular (grab the platter)</option><option value="lin">Linear (horizontal drag)</option></select>
+        </div>
+        <div class="ctl"><span>Hand smoothing</span><input id="handTau" type="range" min="1" max="30" step="0.5" value="6"><output id="handTauO"></output></div>
+        <div class="ctl"><span>Linear travel</span><input id="linTravel" type="range" min="0.1" max="1.5" step="0.05" value="0.5"><output id="linTravelO"></output></div>
+      </div>
+
+      <div class="panel">
+        <div class="sect">Patterns</div>
+        <div class="row"><span class="dim">Mode</span>
+          <select id="mode"><option value="combined">Combined (grab overrides)</option><option value="pattern">Pattern only</option><option value="live">Live only</option></select>
+          <span class="dim">BPM</span><input id="bpm" type="number" min="40" max="220" value="90" style="width:64px;background:#23272e;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px">
+          <label><input id="loop" type="checkbox" checked> loop</label>
+          <label><input id="latch" type="checkbox"> latch keys/MIDI</label>
+        </div>
+        <div class="row" id="patBtns"></div>
+        <div class="row">
+          <button id="recBtn" class="rec">● Record take</button>
+          <span class="dim" id="recInfo">Records the platter motion and fader cuts relative to the cue point.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="lanes"></canvas>
+  <div class="keys">
+    <kbd>Space</kbd> start/stop · <kbd>Q</kbd> cue · hold <kbd>X</kbd> flip fader (cut) · <kbd>1</kbd>–<kbd>4</kbd> hold to play pattern · <kbd>R</kbd> record take ·
+    MIDI notes 60–63 trigger patterns · drag a file anywhere to load it
+  </div>
+</div>
+
+<script>
+// ===================== AUDIO ENGINE (AudioWorklet) =====================
+// Kept self-contained so it maps 1:1 onto a C++ processBlock later.
+const WORKLET = String.raw`
+function herm(xm1,x0,x1,x2,t){
+  const c=(x1-xm1)*0.5, v=x0-x1, w=c+v, a=w+v+(x2-x0)*0.5, b=w+a;
+  return ((((a*t)-b)*t+c)*t+x0);
+}
+function evalMotion(p,b){
+  const m=p.m; let lo=0, hi=m.length-1;
+  if(b<=m[0][0]) return m[0][1];
+  if(b>=m[hi][0]) return m[hi][1];
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(m[mid][0]<=b) lo=mid; else hi=mid; }
+  let t=(b-m[lo][0])/((m[hi][0]-m[lo][0])||1);
+  if(p.interp==='cos') t=(1-Math.cos(Math.PI*t))*0.5;
+  return m[lo][1]+(m[hi][1]-m[lo][1])*t;
+}
+function evalFader(p,b){
+  const f=p.f; if(!f.length) return 1;
+  if(b<f[0][0]) return f[f.length-1][1];
+  let lo=0, hi=f.length-1;
+  if(b>=f[hi][0]) return f[hi][1];
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(f[mid][0]<=b) lo=mid; else hi=mid; }
+  return f[lo][1];
+}
+class Deck extends AudioWorkletProcessor{
+  constructor(){
+    super();
+    this.L=null; this.R=null; this.len=0;
+    this.pos=0; this.vel=0;              // pos in samples, vel in samples/sample (1 = normal speed)
+    this.motorOn=false; this.speed=1; this.startT=0.15; this.brakeT=0.35;
+    this.grab=false; this.grabPos=0; this.handTarget=0; this.handTau=0.006;
+    this.gain=1; this.manualGain=1; this.vol=0.8;
+    this.mode='combined'; this.pat=null; this.patOn=false; this.patStart=0; this.patLoop=true; this.patBeat=-1;
+    this.bpm=90; this.cue=0; this.secPerRot=1.8;
+    this.lp=[0,0,0,0];
+    this.rec=false; this.recStart=0; this.recT=[]; this.recR=[]; this.recG=[];
+    this.frame=0; this.blocks=0;
+    this.port.onmessage=e=>this.msg(e.data);
+  }
+  msg(d){
+    switch(d.t){
+      case 'buf': this.L=d.L; this.R=d.R||d.L; this.len=d.L.length; this.cue=d.cue; this.pos=d.cue; this.vel=0; break;
+      case 'set': for(const k in d.v) this[k]=d.v[k]; break;
+      case 'jump': this.pos=d.pos; this.grabPos=d.pos; this.handTarget=d.pos; break;
+      case 'grab': this.grab=true; this.grabPos=this.pos; this.handTarget=this.pos; break;
+      case 'hand': this.handTarget=this.grabPos+d.d*this.secPerRot*sampleRate; break;
+      case 'release': this.grab=false; if(d.stop) this.motorOn=false; break;
+      case 'pat': this.pat=d.pat; this.patOn=true; this.patStart=this.frame; break;
+      case 'patStop': this.patOn=false; this.patBeat=-1; break;
+      case 'rec':
+        if(d.on){ this.rec=true; this.recStart=this.frame; this.recT=[]; this.recR=[]; this.recG=[]; }
+        else if(this.rec){ this.rec=false; this.port.postMessage({t:'recData',T:this.recT,R:this.recR,G:this.recG}); }
+        break;
+    }
+  }
+  process(inputs,outputs){
+    const out=outputs[0], oL=out[0], oR=out[1]||out[0], n=oL.length, sr=sampleRate;
+    const handA=1-Math.exp(-1/(this.handTau*sr));
+    const patA=1-Math.exp(-1/(0.0015*sr));   // 1.5 ms glide: avoids clicks on pattern jumps
+    const gA=1-Math.exp(-1/(0.0006*sr));     // 0.6 ms fader de-click
+    const up=1/(Math.max(0.005,this.startT)*sr), down=1/(Math.max(0.005,this.brakeT)*sr);
+    const L=this.L, R=this.R, len=this.len;
+    for(let i=0;i<n;i++){
+      let gT=this.manualGain;
+      const patternDrives=this.patOn && this.pat && this.mode!=='live' && !(this.mode==='combined' && this.grab);
+      if(patternDrives){
+        let b=(this.frame+i-this.patStart)/sr*this.bpm/60;
+        if(b>=this.pat.len){
+          if(this.patLoop) b%=this.pat.len;
+          else { this.patOn=false; this.patBeat=-1; b=-1; }
+        }
+        if(b>=0){
+          this.patBeat=b;
+          const target=this.cue+evalMotion(this.pat,b)*this.secPerRot*sr;
+          const np=this.pos+(target-this.pos)*patA; this.vel=np-this.pos; this.pos=np;
+          gT=evalFader(this.pat,b);
+        } else { this.pos+=this.vel; }
+      } else if(this.grab && !(this.mode==='pattern' && this.patOn)){
+        const np=this.pos+(this.handTarget-this.pos)*handA; this.vel=np-this.pos; this.pos=np;
+      } else {
+        const tgt=this.motorOn?this.speed:0;
+        if(this.vel<tgt) this.vel=Math.min(tgt,this.vel+up); else this.vel=Math.max(tgt,this.vel-down);
+        this.pos+=this.vel;
+      }
+      this.gain+=(gT-this.gain)*gA;
+      let sL=0,sR=0; const p=this.pos;
+      if(len && p>=1 && p<len-2){
+        const k=p|0, t=p-k;
+        sL=herm(L[k-1],L[k],L[k+1],L[k+2],t);
+        sR=(R===L)?sL:herm(R[k-1],R[k],R[k+1],R[k+2],t);
+      }
+      // speed-tracking low-pass: tames aliasing on fast strokes (placeholder for proper band-limited resampling)
+      const av=Math.abs(this.vel);
+      const a=av>1?1-Math.exp(-2*Math.PI*Math.min(0.45*sr/av,20000)/sr):1;
+      const lp=this.lp;
+      lp[0]+=(sL-lp[0])*a; lp[1]+=(lp[0]-lp[1])*a;
+      lp[2]+=(sR-lp[2])*a; lp[3]+=(lp[2]-lp[3])*a;
+      const g=this.gain*this.vol;
+      oL[i]=lp[1]*g; if(oR!==oL) oR[i]=lp[3]*g;
+      if(this.rec && ((this.frame+i-this.recStart)&63)===0){
+        this.recT.push((this.frame+i-this.recStart)/sr);
+        this.recR.push((this.pos-this.cue)/(this.secPerRot*sr));
+        this.recG.push(this.manualGain>0.5?1:0);
+      }
+    }
+    this.frame+=n;
+    if((++this.blocks&3)===0) this.port.postMessage({t:'pos',pos:this.pos,vel:this.vel,gain:this.gain,beat:this.patOn?this.patBeat:-1,motor:this.motorOn});
+    return true;
+  }
+}
+registerProcessor('deck',Deck);
+`;
+
+// ===================== STATE =====================
+const $=s=>document.querySelector(s);
+const S={ctx:null,node:null,sr:48000,L:null,len:0,cue:0,secPerRot:1.8,
+  pos:0,vel:0,gain:1,beat:-1,motorOn:false,
+  faderX:0,curve:0.9,hamster:false,keyFlip:false,
+  mode:'combined',bpm:90,activePat:-1,shownPat:0,
+  recording:false,learn:false,midiMap:null};
+const post=m=>S.node&&S.node.port.postMessage(m);
+const set=v=>post({t:'set',v});
+
+// ===================== PATTERNS (beats, rotations relative to cue) =====================
+// 1 rotation = 1.8 s of audio (33⅓ rpm). Motion and fader lanes are independent of the sample.
+function mk(name,interp,m,f){return {name,len:4,interp,m,f};}
+const PATTERNS=[
+  mk('Baby','cos',
+    [0,.5,1,1.5,2,2.5,3,3.5,4].map((b,i)=>[b,i%2?0.25:0]),
+    [[0,1]]),
+  mk('Chirp','cos',
+    [0,.5,1,1.5,2,2.5,3,3.5,4].map((b,i)=>[b,i%2?0.25:0]),
+    [0,1,2,3].flatMap(k=>[[k,1],[k+.25,0],[k+.75,1]])),
+  mk('Transformer','cos',
+    [[0,0],[2,0.6],[4,0]],
+    Array.from({length:16},(_,j)=>[[j*.25,1],[j*.25+.125,0]]).flat()),
+  mk('Flare','cos',
+    [0,1,2,3,4].map((b,i)=>[b,i%2?0.35:0]),
+    [[0,1],...[0,1,2,3].flatMap(k=>[[k+.42,0],[k+.58,1]])]),
+];
+let recorded=null;
+
+// ===================== UI WIRING =====================
+const bindRange=(id,fmt,fn)=>{const el=$('#'+id),o=$('#'+id+'O');const u=()=>{if(o)o.textContent=fmt(+el.value);fn(+el.value);};el.addEventListener('input',u);u();};
+function speedFromPitch(){return 1+(+$('#pitch').value)*(+$('#range').value);}
+bindRange('pitch',v=>((speedFromPitch()-1)*100).toFixed(1)+'%',()=>set({speed:speedFromPitch()}));
+$('#range').addEventListener('change',()=>{$('#pitch').dispatchEvent(new Event('input'));});
+$('#pitchReset').onclick=()=>{$('#pitch').value=0;$('#pitch').dispatchEvent(new Event('input'));};
+bindRange('startT',v=>Math.round(v*1000)+'ms',v=>set({startT:v}));
+bindRange('brakeT',v=>Math.round(v*1000)+'ms',v=>set({brakeT:v}));
+bindRange('vol',v=>Math.round(v*100)+'%',v=>set({vol:v}));
+bindRange('handTau',v=>v+'ms',v=>set({handTau:v/1000}));
+bindRange('linTravel',v=>v.toFixed(2)+' rot',()=>{});
+bindRange('curve',v=>Math.round(v*100)+'%',v=>{S.curve=v;pushFader();});
+$('#hamster').onchange=e=>{S.hamster=e.target.checked;pushFader();};
+$('#mode').onchange=e=>{S.mode=e.target.value;set({mode:S.mode});};
+$('#bpm').onchange=e=>{S.bpm=Math.min(220,Math.max(40,+e.target.value||90));e.target.value=S.bpm;set({bpm:S.bpm});};
+$('#loop').onchange=e=>set({patLoop:e.target.checked});
+const releaseMode=()=>document.querySelector('input[name=rel]:checked').value;
+document.addEventListener('click',()=>{const a=document.activeElement;if(a&&a.tagName==='BUTTON')a.blur();});
+
+function setMotor(on){S.motorOn=on;set({motorOn:on});$('#play').textContent=on?'■ Stop':'▶ Start';$('#play').classList.toggle('on',on);}
+$('#play').onclick=()=>setMotor(!S.motorOn);
+function jumpCue(){post({t:'jump',pos:S.cue});}
+$('#cueBtn').onclick=jumpCue;
+
+// ---- crossfader ----
+function faderGain(){
+  const open=S.hamster?S.faderX:1-S.faderX;          // distance from the closed edge, 0..1
+  const w=1-0.97*S.curve;                             // travel needed to reach full volume
+  let g=Math.min(1,open/w);
+  if(S.keyFlip) g=g>0.5?0:1;
+  return g;
+}
+function pushFader(){
+  const g=faderGain();
+  set({manualGain:g});
+  $('#knob').style.left=`calc(14px + ${S.faderX} * (100% - 28px))`;
+  $('#gainTxt').textContent='gain '+g.toFixed(2);
+}
+(()=>{const f=$('#fader');let id=null;
+  const mv=e=>{const r=f.getBoundingClientRect();S.faderX=Math.min(1,Math.max(0,(e.clientX-r.left-14)/(r.width-28)));pushFader();};
+  f.addEventListener('pointerdown',e=>{if(id!==null)return;id=e.pointerId;try{f.setPointerCapture(id);}catch(_){}mv(e);});
+  f.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);});
+  const up=e=>{if(e.pointerId===id)id=null;};
+  f.addEventListener('pointerup',up);f.addEventListener('pointercancel',up);
+})();
+pushFader();
+
+// ---- patterns ----
+const patBtns=[];
+PATTERNS.forEach((p,i)=>{const b=document.createElement('button');b.textContent=`${i+1} ${p.name}`;b.onclick=()=>togglePat(i);$('#patBtns').appendChild(b);patBtns.push(b);});
+const recPatBtn=document.createElement('button');recPatBtn.textContent='Recorded take';recPatBtn.disabled=true;recPatBtn.onclick=()=>togglePat(4);$('#patBtns').appendChild(recPatBtn);patBtns.push(recPatBtn);
+const patByIndex=i=>i===4?recorded:PATTERNS[i];
+function startPat(i){const p=patByIndex(i);if(!p)return;
+  if(S.mode==='live'){status('Live mode: patterns disabled — switch Mode to play them');return;}
+  S.activePat=i;S.shownPat=i;post({t:'pat',pat:p});refreshPatBtns();}
+function stopPat(){S.activePat=-1;post({t:'patStop'});refreshPatBtns();}
+function togglePat(i){S.activePat===i?stopPat():startPat(i);}
+function refreshPatBtns(){patBtns.forEach((b,i)=>b.classList.toggle('on',i===S.activePat));}
+
+// ---- record take ----
+function setRec(on){S.recording=on;post({t:'rec',on});$('#recBtn').classList.toggle('on',on);$('#recBtn').textContent=on?'■ Stop take':'● Record take';}
+$('#recBtn').onclick=()=>setRec(!S.recording);
+function buildTake(d){
+  if(!d.T.length){return;}
+  const bps=S.bpm/60, m=[], f=[];
+  let last=-1;
+  for(let i=0;i<d.T.length;i++){
+    const b=d.T[i]*bps; m.push([b,d.R[i]]);
+    if(d.G[i]!==last){f.push([b,d.G[i]]);last=d.G[i];}
+  }
+  const len=Math.max(1,Math.ceil(m[m.length-1][0]));
+  recorded={name:'Recorded',len,interp:'lin',m,f};
+  recPatBtn.disabled=false;S.shownPat=4;
+  $('#recInfo').textContent=`Take: ${len} beat${len>1?'s':''} at ${S.bpm} BPM, ${f.length} fader events. Press "Recorded take" to play it.`;
+}
+
+// ---- status ----
+let stT;function status(t){$('#status').textContent=t;clearTimeout(stT);stT=setTimeout(()=>$('#status').textContent='',4000);}
+
+// ===================== SAMPLE LOADING =====================
+function setBuffer(ab,name){
+  const L=ab.getChannelData(0), R=ab.numberOfChannels>1?ab.getChannelData(1):null;
+  S.L=L;S.len=L.length;
+  let c=0;for(let i=0;i<L.length;i++){if(Math.abs(L[i])>0.02){c=Math.max(0,i-Math.round(S.sr*0.004));break;}}
+  S.cue=c;
+  const Lc=new Float32Array(L), Rc=R?new Float32Array(R):null;
+  post({t:'buf',L:Lc,R:Rc,cue:c});
+  set({cue:c});
+  $('#sampleName').textContent=name+` (${ab.duration.toFixed(2)} s)`;
+  buildWave();
+}
+async function loadFile(file){
+  if(!S.ctx){status('Start audio first');return;}
+  if(file.size>200e6){status('File too large (over 200 MB)');return;}
+  try{
+    const ab=await S.ctx.decodeAudioData(await file.arrayBuffer());
+    if(ab.duration>600){status('Sample longer than 10 minutes — rejected');return;}
+    setBuffer(ab,file.name);status('Loaded');
+  }catch(e){status('Could not decode '+file.name);}
+}
+$('#loadBtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{if(e.target.files[0])loadFile(e.target.files[0]);e.target.value='';};
+addEventListener('dragover',e=>{e.preventDefault();$('#drop').style.display='block';});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').style.display='none';});
+addEventListener('drop',e=>{e.preventDefault();$('#drop').style.display='none';const f=e.dataTransfer.files[0];if(f)loadFile(f);});
+
+async function synthAhh(sr){
+  // Built-in test sample: a formant-synthesised "ahh" with silence before it (cue sits on the attack).
+  const oc=new OfflineAudioContext(1,Math.round(sr*2.2),sr);
+  const o=oc.createOscillator();o.type='sawtooth';
+  o.frequency.setValueAtTime(155,0.3);o.frequency.linearRampToValueAtTime(118,1.25);
+  const env=oc.createGain();env.gain.setValueAtTime(0,0);env.gain.setValueAtTime(0,0.3);
+  env.gain.linearRampToValueAtTime(1,0.315);env.gain.setValueAtTime(1,0.9);env.gain.linearRampToValueAtTime(0,1.3);
+  [[800,10,1],[1150,12,0.6],[2900,20,0.3]].forEach(([fr,q,g])=>{const bp=oc.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=q;const gg=oc.createGain();gg.gain.value=g;o.connect(bp);bp.connect(gg);gg.connect(env);});
+  env.connect(oc.destination);o.start(0.3);o.stop(1.35);
+  const b=await oc.startRendering();const d=b.getChannelData(0);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));for(let i=0;i<d.length;i++)d[i]*=0.9/pk;
+  return b;
+}
+
+// ===================== MIDI =====================
+async function initMidi(){
+  if(!navigator.requestMIDIAccess){$('#midiStat').textContent='MIDI: not supported in this browser';return;}
+  try{
+    const acc=await navigator.requestMIDIAccess();
+    const hook=()=>{let n=0;acc.inputs.forEach(inp=>{inp.onmidimessage=onMidi;n++;});$('#midiStat').textContent=`MIDI: ${n} input${n===1?'':'s'}`;};
+    hook();acc.onstatechange=hook;
+  }catch(e){$('#midiStat').textContent='MIDI: blocked';}
+}
+function onMidi(e){
+  const [st,d1,d2]=e.data, type=st&0xf0, ch=st&0x0f;
+  if(type===0xB0){
+    if(S.learn){S.midiMap={ch,cc:d1};S.learn=false;$('#learn').classList.remove('on');$('#learn').textContent=`Fader = CC${d1} ch${ch+1}`;return;}
+    if(S.midiMap&&S.midiMap.ch===ch&&S.midiMap.cc===d1){S.faderX=d2/127;pushFader();}
+  } else if(type===0x90&&d2>0&&d1>=60&&d1<=63){startPat(d1-60);}
+  else if((type===0x80||(type===0x90&&d2===0))&&d1>=60&&d1<=63){if(!$('#latch').checked&&S.activePat===d1-60)stopPat();}
+}
+$('#learn').onclick=()=>{S.learn=!S.learn;$('#learn').classList.toggle('on',S.learn);$('#learn').textContent=S.learn?'Move a MIDI control…':'MIDI learn fader';};
+
+// ===================== KEYBOARD =====================
+addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type==='number')return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();if(!e.repeat)setMotor(!S.motorOn);}
+  else if(k==='q'){if(!e.repeat)jumpCue();}
+  else if(k==='x'){if(!S.keyFlip){S.keyFlip=true;pushFader();}}
+  else if(k==='r'){if(!e.repeat)setRec(!S.recording);}
+  else if(k>='1'&&k<='4'){if(!e.repeat){const i=+k-1;$('#latch').checked?togglePat(i):startPat(i);}}
+});
+addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='x'){S.keyFlip=false;pushFader();}
+  else if(k>='1'&&k<='4'){if(!$('#latch').checked&&S.activePat===+k-1)stopPat();}
+});
+
+// ===================== RECORD (platter) INPUT =====================
+const rec=$('#rec');
+let grabId=null,lastAng=0,accum=0,grabRot=0,grabX=0;
+function angleOf(e){const r=rec.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2));}
+rec.addEventListener('pointerdown',e=>{
+  if(grabId!==null||!S.node)return;
+  grabId=e.pointerId;try{rec.setPointerCapture(grabId);}catch(_){}rec.classList.add('grab');
+  lastAng=angleOf(e);accum=0;grabX=e.clientX;grabRot=S.pos/S.sr/S.secPerRot;
+  post({t:'grab'});
+});
+rec.addEventListener('pointermove',e=>{
+  if(e.pointerId!==grabId)return;
+  const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];
+  if($('#mapping').value==='lin'){
+    const r=rec.getBoundingClientRect();
+    accum=(evs[evs.length-1].clientX-grabX)/r.width*(+$('#linTravel').value)*2*Math.PI;
+  } else {
+    for(const ev of (evs.length?evs:[e])){let a=angleOf(ev),d=a-lastAng;if(d>Math.PI)d-=2*Math.PI;else if(d<-Math.PI)d+=2*Math.PI;accum+=d;lastAng=a;}
+  }
+  post({t:'hand',d:accum/(2*Math.PI)});
+});
+const release=e=>{
+  if(e.pointerId!==grabId)return;grabId=null;rec.classList.remove('grab');
+  const stop=releaseMode()==='stop';post({t:'release',stop});if(stop)setMotor(false);
+};
+rec.addEventListener('pointerup',release);rec.addEventListener('pointercancel',release);
+rec.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ===================== DRAWING =====================
+const dpr=()=>window.devicePixelRatio||1;
+function fit(c){const w=Math.round(c.clientWidth*dpr()),h=Math.round(c.clientHeight*dpr());if(c.width!==w||c.height!==h){c.width=w;c.height=h;return true;}return false;}
+let waveImg=null;
+function buildWave(){
+  const c=$('#wave');fit(c);const W=c.width,H=c.height;
+  waveImg=document.createElement('canvas');waveImg.width=W;waveImg.height=H;
+  const g=waveImg.getContext('2d');if(!S.L)return;
+  g.fillStyle='#5a6270';const step=S.len/W;
+  for(let x=0;x<W;x++){let mn=1,mx=-1;const a=Math.floor(x*step),b=Math.min(S.len,Math.floor((x+1)*step)+1);
+    for(let i=a;i<b;i+=Math.max(1,(b-a)>>6)){const v=S.L[i];if(v<mn)mn=v;if(v>mx)mx=v;}
+    g.fillRect(x,H/2-mx*H/2*0.95,1,Math.max(1,(mx-mn)*H/2*0.95));}
+}
+(()=>{const c=$('#wave');
+  c.addEventListener('pointerdown',e=>{if(!S.len)return;const r=c.getBoundingClientRect();S.cue=Math.round((e.clientX-r.left)/r.width*S.len);set({cue:S.cue});jumpCue();});
+})();
+addEventListener('resize',()=>buildWave());
+
+function drawWave(){
+  const c=$('#wave');if(fit(c)||!waveImg)buildWave();const g=c.getContext('2d');const W=c.width,H=c.height;
+  g.clearRect(0,0,W,H);if(waveImg)g.drawImage(waveImg,0,0);
+  if(!S.len)return;
+  const x=v=>v/S.len*W;
+  g.fillStyle='#3fc1c9';g.fillRect(x(S.cue)-1,0,2*dpr(),H);
+  g.fillStyle='#ff6a2b';g.fillRect(x(S.pos)-1,0,2*dpr(),H);
+}
+function drawRecord(){
+  const c=rec;fit(c);const g=c.getContext('2d'),W=c.width,R=W/2;
+  g.clearRect(0,0,W,W);
+  const rot=grabId!==null?grabRot+accum/(2*Math.PI):S.pos/S.sr/S.secPerRot;
+  g.save();g.translate(R,R);
+  g.fillStyle='#08090b';g.beginPath();g.arc(0,0,R*0.98,0,7);g.fill();
+  g.strokeStyle='#1c1f25';g.lineWidth=1*dpr();
+  for(let r=R*0.42;r<R*0.95;r+=R*0.035){g.beginPath();g.arc(0,0,r,0,7);g.stroke();}
+  g.rotate(rot*2*Math.PI);
+  // sheen
+  const gr=g.createLinearGradient(-R,0,R,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.5,'#ffffff12');gr.addColorStop(1,'#ffffff00');
+  g.fillStyle=gr;g.beginPath();g.moveTo(0,0);g.arc(0,0,R*0.95,-0.25,0.25);g.fill();g.beginPath();g.moveTo(0,0);g.arc(0,0,R*0.95,Math.PI-0.25,Math.PI+0.25);g.fill();
+  g.fillStyle='#ff6a2b';g.beginPath();g.arc(0,0,R*0.32,0,7);g.fill();
+  g.fillStyle='#111';g.font=`700 ${R*0.08}px Segoe UI`;g.textAlign='center';g.fillText('LWO',0,-R*0.12);
+  g.fillStyle='#fff';g.fillRect(-R*0.012,-R*0.95,R*0.024,R*0.5); // sticker marker
+  g.fillStyle='#ccc';g.beginPath();g.arc(0,0,R*0.025,0,7);g.fill();
+  g.restore();
+}
+function drawLanes(){
+  const c=$('#lanes');fit(c);const g=c.getContext('2d'),W=c.width,H=c.height,P=8*dpr();
+  g.clearRect(0,0,W,H);
+  const p=S.shownPat===4?recorded:PATTERNS[S.shownPat];
+  g.fillStyle='#8b929c';g.font=`${11*dpr()}px Segoe UI`;
+  if(!p){g.fillText('No pattern',P,P+10*dpr());return;}
+  const mH=H*0.62, fY=mH+P, fH=H-fY-P;
+  const xb=b=>P+b/p.len*(W-2*P);
+  g.strokeStyle='#2c3038';g.lineWidth=1;
+  for(let b=0;b<=p.len*4;b++){g.globalAlpha=b%4===0?1:0.4;g.beginPath();g.moveTo(xb(b/4),P);g.lineTo(xb(b/4),H-P);g.stroke();}
+  g.globalAlpha=1;
+  let mn=0,mx=0;for(const [,r] of p.m){mn=Math.min(mn,r);mx=Math.max(mx,r);}if(mx-mn<0.05)mx=mn+0.05;
+  const yr=r=>P+(1-(r-mn)/(mx-mn))*(mH-2*P);
+  g.strokeStyle='#ff6a2b';g.lineWidth=2*dpr();g.beginPath();
+  const N=Math.min(800,Math.round(W/2));
+  for(let i=0;i<=N;i++){const b=i/N*p.len;const r=evalMotionMain(p,b);i?g.lineTo(xb(b),yr(r)):g.moveTo(xb(b),yr(r));}
+  g.stroke();
+  g.fillStyle='#3fc1c9';
+  for(let i=0;i<p.f.length;i++){const [b,o]=p.f[i];if(!o)continue;const e=i+1<p.f.length?p.f[i+1][0]:p.len;g.fillRect(xb(b),fY,xb(e)-xb(b),fH);}
+  g.fillStyle='#8b929c';g.fillText(`${p.name} — record motion (rotations from cue)`,P,P+10*dpr());g.fillText('fader open',P,fY-3*dpr());
+  if(S.beat>=0&&S.activePat===S.shownPat){g.fillStyle='#fff';g.fillRect(xb(S.beat),P,2*dpr(),H-2*P);}
+}
+function evalMotionMain(p,b){const m=p.m;let lo=0,hi=m.length-1;if(b<=m[0][0])return m[0][1];if(b>=m[hi][0])return m[hi][1];
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(m[mid][0]<=b)lo=mid;else hi=mid;}let t=(b-m[lo][0])/((m[hi][0]-m[lo][0])||1);if(p.interp==='cos')t=(1-Math.cos(Math.PI*t))/2;return m[lo][1]+(m[hi][1]-m[lo][1])*t;}
+function frame(){
+  drawWave();drawRecord();drawLanes();
+  $('#speedTxt').textContent='speed '+(S.vel>=0?' ':'')+S.vel.toFixed(2)+'×';
+  $('#gainbar').style.width=(S.gain*100)+'%';
+  requestAnimationFrame(frame);
+}
+
+// ===================== BOOT =====================
+$('#startBtn').onclick=async()=>{
+  try{
+    const ctx=new AudioContext({latencyHint:'interactive'});S.ctx=ctx;S.sr=ctx.sampleRate;
+    const url=URL.createObjectURL(new Blob([WORKLET],{type:'text/javascript'}));
+    await ctx.audioWorklet.addModule(url);
+    const node=new AudioWorkletNode(ctx,'deck',{numberOfInputs:0,outputChannelCount:[2]});
+    node.connect(ctx.destination);S.node=node;
+    node.port.onmessage=e=>{const d=e.data;
+      if(d.t==='pos'){S.pos=d.pos;S.vel=d.vel;S.gain=d.gain;S.beat=d.beat;
+        if(d.beat<0&&S.activePat>=0&&!$('#loop').checked){S.activePat=-1;refreshPatBtns();}}
+      else if(d.t==='recData')buildTake(d);};
+    // push all current UI values into the engine
+    ['pitch','startT','brakeT','vol','handTau','curve'].forEach(id=>$('#'+id).dispatchEvent(new Event('input')));
+    set({mode:S.mode,bpm:S.bpm,patLoop:$('#loop').checked,secPerRot:S.secPerRot});
+    setBuffer(await synthAhh(S.sr),'Built-in "ahh"');
+    await ctx.resume();
+    const lat=((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000;
+    $('#lat').textContent=lat?`output latency ≈ ${lat.toFixed(0)} ms`:'';
+    $('#start').remove();
+    initMidi();
+  }catch(err){$('#startBtn').textContent='Audio failed: '+err.message;console.error(err);}
+};
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
