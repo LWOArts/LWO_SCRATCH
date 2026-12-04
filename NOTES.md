@@ -1,8 +1,8 @@
-# LWO_SCRATCH: Claude's take
+# LWO_SCRATCH: prototype notes
 
 ## What's here
 
-`prototype.html` is a playable single-deck prototype covering Milestone 1 plus most of Milestone 2. It runs in Chrome or Edge with nothing to install. To use it, double-click the file and press **Start audio**. A built-in "ahh" test sample loads automatically, and you can drop your own file on the page.
+`LWO_SCRATCH.html` is a playable single-deck prototype covering Milestone 1 plus most of Milestone 2. It runs in Chrome or Edge with nothing to install. Double-click the file; audio starts on your first click, drag or key press. A built-in "ahh" test sample loads automatically, and you can load or drop your own file (up to 64 MB and two minutes).
 
 | Brief item | Status in prototype |
 |---|---|
@@ -20,19 +20,25 @@
 
 Tuning knobs for the feel tests are **hand smoothing** (latency vs. jitter), **motor start/brake**, **cut sharpness**, and **mapping**. Write down the values that feel right; they become the plug-in defaults.
 
-## Comparison with `LWO_SCRATCH.html`
+## How this prototype was put together
 
-Both prototypes were run through the same scripted hand test: drag the record forward 200 px, then back to the start.
+It merges two earlier prototypes. Both were run through the same scripted hand test: drag the record forward 200 px, then back to the start.
 
-| | `LWO_SCRATCH.html` | `claude-prototype/prototype.html` |
+| | First prototype (ChatGPT) | Second prototype (Claude) |
 |---|---|---|
 | Hand model | drag **speed** sets playback rate | record **position** follows the hand |
 | Forward distance vs. expected | 10–22 % short | exact |
 | Error on return to start | up to ~1,270 samples (~26 ms), varies per stroke | 0 |
 
-With the speed-based model, every stroke leaves a small error that depends on when input events arrive. On a touchscreen those errors add up, so repeated scratches drift away from the cue. The position-based model can't drift. I recommend keeping it.
+With the speed-based model, every stroke leaves a small error that depends on when input events arrive. On a touchscreen those errors add up, so repeated scratches drift away from the cue. The position-based model can't drift, so the merged prototype keeps it, along with the second prototype's engine, motor model and pattern system.
 
-`LWO_SCRATCH.html` is stronger on robustness and accessibility: it handles a second load starting before the first finishes, releases the record and fader when the window loses focus, labels its controls for screen readers, and lets arrow keys nudge the cue. Those parts should be merged in.
+From the first prototype it takes:
+
+- audio that starts on your first action, with no start screen;
+- protection when loads overlap (only the newest load applies) and when a load fails (the current sample stays loaded);
+- releasing the record, the `X` cut and held pattern keys when the window loses focus;
+- fading out at near-zero speed and near the sample's ends, and fading in after jumps, to avoid clicks;
+- keyboard control of the cue (arrows, Shift for 100 ms steps) and the crossfader (arrows, Home/End), with screen-reader labels and visible focus.
 
 ## Answers to the brief's open decisions
 

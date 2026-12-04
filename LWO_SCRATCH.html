@@ -1,402 +1,666 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LWO Scratch</title>
 <style>
-:root{color-scheme:dark;font:16px system-ui,sans-serif;background:#111412;color:#eef0e9;accent-color:#c5f07d}
-*{box-sizing:border-box}body{margin:0}main{max-width:980px;margin:auto;padding:clamp(16px,4vw,48px)}
-header,.transport,.label-line{display:flex;align-items:center;justify-content:space-between;gap:12px}h1{margin:0;font-size:clamp(26px,5vw,48px);letter-spacing:-.06em}
-button,.file,select{font:inherit;color:inherit;background:#292f28;border:1px solid #525d4f;border-radius:6px;padding:9px 13px;cursor:pointer}
-.file{background:#c5f07d;color:#171d12;font-weight:700}input[type=file]{position:absolute;width:1px;height:1px;opacity:0}.file:focus-within{outline:2px solid white;outline-offset:3px}
-.status,.hint,output{color:#b3bdae;font-size:.875rem}.status{min-height:1.4em}.wave{display:block;width:100%;height:112px;background:#191f19;border:1px solid #3b4738;border-radius:8px;cursor:crosshair;touch-action:none}
-.transport{justify-content:flex-start;flex-wrap:wrap;margin:12px 0 22px}.deck{display:grid;grid-template-columns: minmax(0,1.25fr) minmax(235px,1fr);gap:16px}
-.panel{background:#1a1e1a;border:1px solid #3a4338;border-radius:12px;padding:20px}.platter-panel{display:grid;justify-items:center;align-content:center}
-.record{width:min(100%,330px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;touch-action:none;user-select:none;cursor:grab;border:6px solid #30382f;box-shadow:0 6px 18px #080a08;background:repeating-radial-gradient(circle,#141815 0 3px,#252b25 4px 5px,#101310 6px 8px)}
-.record.grabbed{cursor:grabbing;border-color:#a4cc63}.record b{display:grid;place-items:center;position:relative;width:39%;aspect-ratio:1;border-radius:50%;background:#c5f07d;color:#151b11;font-size:clamp(12px,2.2vw,22px);letter-spacing:.12em}.record b:before{content:'';position:absolute;top:9%;width:3px;height:18%;background:#151b11}
-h2{font-size:1rem;margin:0 0 16px}.control{display:block;margin:0 0 18px}.control input{width:100%;margin:8px 0 0}.hint{margin-bottom:0;text-align:center}.panel .hint{text-align:left}.platter-panel .hint{text-align:center}kbd{border:1px solid #606c5e;border-radius:4px;padding:1px 5px}button:focus-visible,canvas:focus-visible{outline:2px solid #c5f07d;outline-offset:3px}
-@media(max-width:610px){.deck{grid-template-columns:1fr}.record{width:min(72vw,290px)}}
+:root{color-scheme:dark;--bg:#111316;--panel:#1a1d22;--line:#2c3038;--text:#e6e8eb;--dim:#8b929c;--accent:#ff6a2b;--accent2:#3fc1c9;--ok:#7bd88f}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 "Segoe UI",system-ui,sans-serif}
+body{user-select:none;-webkit-user-select:none}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:10px 16px;border-bottom:1px solid var(--line)}
+h1{font-size:15px;margin:0;letter-spacing:.12em;font-weight:700}
+h1 span{color:var(--accent)}
+.dim{color:var(--dim)}
+.wrap{padding:12px 16px;max-width:1200px;margin:0 auto}
+button,select{background:#23272e;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:#454b56}
+button.on{background:var(--accent);border-color:var(--accent);color:#111}
+button.rec.on{background:#e5484d;border-color:#e5484d;color:#fff}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible,#fader:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+#status{min-height:1.4em}
+#wave{width:100%;height:80px;display:block;background:var(--panel);border-radius:8px;cursor:crosshair;touch-action:none}
+.main{display:grid;grid-template-columns:minmax(260px,420px) 1fr;gap:16px;margin-top:12px}
+@media (max-width:760px){.main{grid-template-columns:1fr}}
+.deck{display:flex;flex-direction:column;gap:12px}
+#rec{width:100%;aspect-ratio:1;display:block;touch-action:none;cursor:grab}
+#rec.grab{cursor:grabbing}
+.panel{background:var(--panel);border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.row label{display:flex;align-items:center;gap:6px}
+.ctl{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:8px}
+.ctl output{color:var(--dim);text-align:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.sect{font-size:11px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+#fader{position:relative;height:44px;background:#0c0d10;border:1px solid var(--line);border-radius:6px;touch-action:none;cursor:ew-resize}
+#fader .slot{position:absolute;left:14px;right:14px;top:50%;height:4px;margin-top:-2px;background:#2c3038;border-radius:2px}
+#knob{position:absolute;top:4px;width:26px;height:34px;margin-left:-13px;background:#d9dde3;border-radius:4px;box-shadow:0 2px 6px #0008}
+#knob::after{content:"";position:absolute;left:12px;top:4px;bottom:4px;width:2px;background:#111}
+.fl{display:flex;justify-content:space-between;font-size:11px;color:var(--dim)}
+#gainbar{height:4px;background:var(--ok);border-radius:2px;width:0}
+#lanes{width:100%;height:140px;display:block;background:var(--panel);border-radius:8px;margin-top:12px}
+.keys{margin-top:10px;color:var(--dim);font-size:12px}
+kbd{background:#23272e;border:1px solid var(--line);border-radius:4px;padding:0 5px;font:12px Consolas,monospace;color:var(--text)}
+#drop{position:fixed;inset:0;border:3px dashed var(--accent);display:none;pointer-events:none;z-index:8}
+.stat{font-variant-numeric:tabular-nums}
 </style>
-<main>
-<header><h1>LWO Scratch</h1><label class="file">Load sample<input id="file" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg"></label></header>
-<p class="status" id="status" role="status">Demo scratch ready. Press Play or drag the record.</p>
-<canvas class="wave" id="wave" tabindex="0" role="slider" aria-label="Cue position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></canvas>
-<div class="transport">
-<button id="play" type="button">Play</button><button id="cue" type="button">Jump to cue</button><output id="cueTime"></output>
+</head>
+<body>
+<div id="drop"></div>
+<header>
+  <h1>LWO<span>_</span>SCRATCH</h1>
+  <button id="loadBtn">Load sample…</button><input id="file" type="file" accept="audio/*,.wav,.aif,.aiff,.flac,.mp3,.ogg" hidden>
+  <span id="sampleName" class="dim">—</span>
+  <span id="status" class="dim" role="status" aria-live="polite">Press Start, drag the record, or press Space to begin.</span>
+  <span style="flex:1"></span>
+  <span id="midiStat" class="dim">MIDI: off</span>
+  <span id="lat" class="dim"></span>
+</header>
+
+<div class="wrap">
+  <canvas id="wave" tabindex="0" role="slider" aria-label="Cue position" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
+    title="Click or tap to set the cue. Arrow keys nudge it (Shift for larger steps)."></canvas>
+
+  <div class="main">
+    <div class="deck">
+      <canvas id="rec" aria-label="Virtual record. Drag to scratch."></canvas>
+      <div class="panel">
+        <div class="sect">Crossfader</div>
+        <div id="fader" tabindex="0" role="slider" aria-label="Crossfader" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="slot"></div><div id="knob"></div></div>
+        <div class="fl"><span>OPEN</span><span id="gainTxt">gain 1.00</span><span>CUT</span></div>
+        <div id="gainbar"></div>
+        <div class="ctl"><label for="curve">Cut sharpness</label><input id="curve" type="range" min="0" max="1" step="0.01" value="0.9"><output id="curveO"></output></div>
+        <div class="row">
+          <label><input id="hamster" type="checkbox"> Reverse (hamster)</label>
+          <button id="learn" aria-pressed="false">MIDI learn fader</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="deck">
+      <div class="panel">
+        <div class="sect">Transport</div>
+        <div class="row">
+          <button id="play" aria-pressed="false">▶ Start</button>
+          <button id="cueBtn">Cue</button>
+          <output id="cueTime" class="dim stat"></output>
+          <span class="dim">Release:</span>
+          <label><input type="radio" name="rel" value="resume" checked> resume</label>
+          <label><input type="radio" name="rel" value="stop"> stop</label>
+          <span style="flex:1"></span>
+          <span class="stat dim" id="speedTxt">speed 0.00×</span>
+        </div>
+        <div class="ctl"><label for="pitch">Pitch / speed</label><input id="pitch" type="range" min="-1" max="1" step="0.001" value="0"><output id="pitchO"></output></div>
+        <div class="row"><label for="range" class="dim">Range</label>
+          <select id="range"><option value="0.08">±8%</option><option value="0.16">±16%</option><option value="0.5">±50%</option></select>
+          <button id="pitchReset">Reset pitch</button>
+        </div>
+        <div class="ctl"><label for="startT">Motor start</label><input id="startT" type="range" min="0.02" max="1.5" step="0.01" value="0.15"><output id="startTO"></output></div>
+        <div class="ctl"><label for="brakeT">Motor brake</label><input id="brakeT" type="range" min="0.02" max="2" step="0.01" value="0.35"><output id="brakeTO"></output></div>
+        <div class="ctl"><label for="vol">Volume</label><input id="vol" type="range" min="0" max="1" step="0.01" value="0.8"><output id="volO"></output></div>
+      </div>
+
+      <div class="panel">
+        <div class="sect">Hand</div>
+        <div class="row"><label for="mapping" class="dim">Mapping</label>
+          <select id="mapping"><option value="circ">Circular (grab the platter)</option><option value="lin">Linear (horizontal drag)</option></select>
+        </div>
+        <div class="ctl"><label for="handTau">Hand smoothing</label><input id="handTau" type="range" min="1" max="30" step="0.5" value="6"><output id="handTauO"></output></div>
+        <div class="ctl"><label for="linTravel">Linear travel</label><input id="linTravel" type="range" min="0.1" max="1.5" step="0.05" value="0.5"><output id="linTravelO"></output></div>
+      </div>
+
+      <div class="panel">
+        <div class="sect">Patterns</div>
+        <div class="row"><label for="mode" class="dim">Mode</label>
+          <select id="mode"><option value="combined">Combined (grab overrides)</option><option value="pattern">Pattern only</option><option value="live">Live only</option></select>
+          <label for="bpm" class="dim">BPM</label><input id="bpm" type="number" min="40" max="220" value="90" style="width:64px;background:#23272e;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px">
+          <label><input id="loop" type="checkbox" checked> loop</label>
+          <label><input id="latch" type="checkbox"> latch keys/MIDI</label>
+        </div>
+        <div class="row" id="patBtns"></div>
+        <div class="row">
+          <button id="recBtn" class="rec" aria-pressed="false">● Record take</button>
+          <span class="dim" id="recInfo">Records the platter motion and fader cuts relative to the cue point.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <canvas id="lanes" aria-label="Pattern lanes: record motion and fader cuts"></canvas>
+  <div class="keys">
+    <kbd>Space</kbd> start/stop · <kbd>Q</kbd> cue · hold <kbd>X</kbd> flip fader (cut) · <kbd>1</kbd>–<kbd>4</kbd> hold to play pattern · <kbd>R</kbd> record take ·
+    MIDI notes 60–63 trigger patterns · drag a file anywhere to load it
+  </div>
 </div>
-<section class="deck" aria-label="Scratch deck">
-<div class="panel platter-panel">
-<div class="record" id="record" aria-label="Virtual record"><b id="disc">LWO</b></div>
-<p class="hint">Drag right to play forward, left to reverse.</p>
-</div>
-<div class="panel">
-<h2>Deck controls</h2>
-<label class="control"><span class="label-line">Playback speed <output id="speedValue"></output></span><input id="speed" type="range" min=".25" max="2" step=".01" value="1"></label>
-<label class="control"><span class="label-line">Vinyl pitch <output id="pitchValue"></output></span><input id="pitch" type="range" min="-12" max="12" step="1" value="0"></label>
-<label class="control"><span class="label-line">Crossfader <output id="faderValue"></output></span><input id="fader" type="range" min="0" max="1" step=".001" value="1"></label>
-<label class="control"><span class="label-line">Cut sharpness <output id="sharpValue"></output></span><input id="sharp" type="range" min="0" max="1" step=".01" value=".65"></label>
-<label class="label-line">On release <select id="release"><option value="resume">Resume playback</option><option value="stop">Stop</option></select></label>
-<p class="hint">Hold <kbd>X</kbd> to cut. Click the waveform to set the cue.</p>
-</div>
-</section>
-</main>
-<script id="processor" type="text/plain">
-class ScratchProcessor extends AudioWorkletProcessor {
-  constructor() {
+
+<script>
+// ===================== AUDIO ENGINE (AudioWorklet) =====================
+// Kept self-contained so it maps 1:1 onto a C++ processBlock later.
+const WORKLET = String.raw`
+function herm(xm1,x0,x1,x2,t){
+  const c=(x1-xm1)*0.5, v=x0-x1, w=c+v, a=w+v+(x2-x0)*0.5, b=w+a;
+  return ((((a*t)-b)*t+c)*t+x0);
+}
+function evalMotion(p,b){
+  const m=p.m; let lo=0, hi=m.length-1;
+  if(b<=m[0][0]) return m[0][1];
+  if(b>=m[hi][0]) return m[hi][1];
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(m[mid][0]<=b) lo=mid; else hi=mid; }
+  let t=(b-m[lo][0])/((m[hi][0]-m[lo][0])||1);
+  if(p.interp==='cos') t=(1-Math.cos(Math.PI*t))*0.5;
+  return m[lo][1]+(m[hi][1]-m[lo][1])*t;
+}
+function evalFader(p,b){
+  const f=p.f; if(!f.length) return 1;
+  if(b<f[0][0]) return f[f.length-1][1];
+  let lo=0, hi=f.length-1;
+  if(b>=f[hi][0]) return f[hi][1];
+  while(hi-lo>1){ const mid=(lo+hi)>>1; if(f[mid][0]<=b) lo=mid; else hi=mid; }
+  return f[lo][1];
+}
+class Deck extends AudioWorkletProcessor{
+  constructor(){
     super();
-    this.channels = [];
-    this.position = 0;
-    this.rate = 0;
-    this.gain = 0;
-    this.transport = false;
-    this.held = false;
-    this.fader = 1;
-    this.sharpness = 0.65;
-    this.normalRate = 1;
-    this.motionRate = 0;
-    this.motionEnds = 0;
-    this.reportAt = 0;
-    this.rateStep = 1 - Math.exp(-1 / (0.003 * sampleRate));
-    this.gainStep = 1 - Math.exp(-1 / (0.0008 * sampleRate));
-    this.port.onmessage = ({data}) => {
-      switch (data.type) {
-        case 'sample':
-          this.channels = data.channels;
-          this.position = 0;
-          this.transport = false;
-          this.held = false;
-          this.rate = 0;
-          this.gain = 0;
-          break;
-        case 'seek':
-          this.position = data.position;
-          this.gain = 0;
-          break;
-        case 'transport':
-          this.transport = data.playing;
-          break;
-        case 'grab':
-          this.held = true;
-          this.motionRate = 0;
-          this.motionEnds = 0;
-          break;
-        case 'move':
-          this.motionRate = data.rate;
-          this.motionEnds = currentFrame + Math.round(data.duration * sampleRate);
-          break;
-        case 'release':
-          this.held = false;
-          this.transport = data.playing;
-          break;
-        case 'controls':
-          this.normalRate = data.normalRate;
-          this.fader = data.fader;
-          this.sharpness = data.sharpness;
-          break;
-      }
-    };
+    this.L=null; this.R=null; this.len=0;
+    this.pos=0; this.vel=0;              // pos in samples, vel in samples/sample (1 = normal speed)
+    this.motorOn=false; this.speed=1; this.startT=0.15; this.brakeT=0.35;
+    this.grab=false; this.grabPos=0; this.handTarget=0; this.handTau=0.006;
+    this.gain=0; this.manualGain=1; this.vol=0.8;
+    this.mode='combined'; this.pat=null; this.patOn=false; this.patStart=0; this.patLoop=true; this.patBeat=-1;
+    this.bpm=90; this.cue=0; this.secPerRot=1.8;
+    this.lp=[0,0,0,0];
+    this.rec=false; this.recStart=0; this.recT=[]; this.recR=[]; this.recG=[];
+    this.frame=0; this.blocks=0;
+    this.port.onmessage=e=>this.msg(e.data);
   }
-
-  process(inputs, [output]) {
-    const length = this.channels[0]?.length ?? 0;
-    if (length === 0) return true;
-    const width = 1 - 0.975 * this.sharpness;
-    const level = Math.min(1, this.fader / width);
-    for (let i = 0; i < output[0].length; i++) {
-      const targetRate = this.held
-        ? (currentFrame + i < this.motionEnds ? this.motionRate : 0)
-        : (this.transport ? this.normalRate : 0);
-      this.rate += (targetRate - this.rate) * this.rateStep;
-      const speed = Math.abs(this.rate);
-      const edge = this.rate < 0 ? this.position : length - 1 - this.position;
-      const targetGain = level * Math.min(1, speed / 0.025, edge / Math.max(1, 48 * speed));
-      this.gain += (targetGain - this.gain) * this.gainStep;
-
-      const index = Math.floor(this.position);
-      const next = Math.min(index + 1, length - 1);
-      const fraction = this.position - index;
-      for (let channel = 0; channel < output.length; channel++) {
-        const data = this.channels[channel] ?? this.channels[0];
-        output[channel][i] = (data[index] + (data[next] - data[index]) * fraction) * this.gain;
+  msg(d){
+    switch(d.t){
+      case 'buf': this.L=d.L; this.R=d.R||d.L; this.len=d.L.length; this.cue=d.cue; this.pos=d.cue; this.vel=0; this.gain=0; break;
+      case 'set': for(const k in d.v) this[k]=d.v[k]; break;
+      case 'jump': this.pos=d.pos; this.grabPos=d.pos; this.handTarget=d.pos; this.gain=0; break;
+      case 'grab': this.grab=true; this.grabPos=this.pos; this.handTarget=this.pos; break;
+      case 'hand': this.handTarget=this.grabPos+d.d*this.secPerRot*sampleRate; break;
+      case 'release': this.grab=false; if(d.stop) this.motorOn=false; break;
+      case 'pat': this.pat=d.pat; this.patOn=true; this.patStart=this.frame; break;
+      case 'patStop': this.patOn=false; this.patBeat=-1; break;
+      case 'rec':
+        if(d.on){ this.rec=true; this.recStart=this.frame; this.recT=[]; this.recR=[]; this.recG=[]; }
+        else if(this.rec){ this.rec=false; this.port.postMessage({t:'recData',T:this.recT,R:this.recR,G:this.recG}); }
+        break;
+    }
+  }
+  process(inputs,outputs){
+    const out=outputs[0], oL=out[0], oR=out[1]||out[0], n=oL.length, sr=sampleRate;
+    const handA=1-Math.exp(-1/(this.handTau*sr));
+    const patA=1-Math.exp(-1/(0.0015*sr));   // 1.5 ms glide: avoids clicks on pattern jumps
+    const gA=1-Math.exp(-1/(0.0006*sr));     // 0.6 ms fader de-click
+    const up=1/(Math.max(0.005,this.startT)*sr), down=1/(Math.max(0.005,this.brakeT)*sr);
+    const L=this.L, R=this.R, len=this.len;
+    for(let i=0;i<n;i++){
+      let gT=this.manualGain;
+      const patternDrives=this.patOn && this.pat && this.mode!=='live' && !(this.mode==='combined' && this.grab);
+      if(patternDrives){
+        let b=(this.frame+i-this.patStart)/sr*this.bpm/60;
+        if(b>=this.pat.len){
+          if(this.patLoop) b%=this.pat.len;
+          else { this.patOn=false; this.patBeat=-1; b=-1; }
+        }
+        if(b>=0){
+          this.patBeat=b;
+          const target=this.cue+evalMotion(this.pat,b)*this.secPerRot*sr;
+          const np=this.pos+(target-this.pos)*patA; this.vel=np-this.pos; this.pos=np;
+          gT=evalFader(this.pat,b);
+        } else { this.pos+=this.vel; }
+      } else if(this.grab && !(this.mode==='pattern' && this.patOn)){
+        const np=this.pos+(this.handTarget-this.pos)*handA; this.vel=np-this.pos; this.pos=np;
+      } else {
+        const tgt=this.motorOn?this.speed:0;
+        if(this.vel<tgt) this.vel=Math.min(tgt,this.vel+up); else this.vel=Math.max(tgt,this.vel-down);
+        this.pos+=this.vel;
       }
-      this.position = Math.max(0, Math.min(length - 1, this.position + this.rate));
-      if (this.transport && !this.held && this.position >= length - 1) this.transport = false;
+      // Fade out at near-zero speed (no DC from a held sample) and approaching either end of the sample.
+      const av=Math.abs(this.vel);
+      if(len){
+        const edge=this.vel<0?this.pos-1:len-2-this.pos;
+        gT*=Math.min(1,av/0.025,Math.max(0,edge)/Math.max(1,48*av));
+      }
+      this.gain+=(gT-this.gain)*gA;
+      let sL=0,sR=0; const p=this.pos;
+      if(len && p>=1 && p<len-2){
+        const k=p|0, t=p-k;
+        sL=herm(L[k-1],L[k],L[k+1],L[k+2],t);
+        sR=(R===L)?sL:herm(R[k-1],R[k],R[k+1],R[k+2],t);
+      }
+      // speed-tracking low-pass: tames aliasing on fast strokes (placeholder for proper band-limited resampling)
+      const a=av>1?1-Math.exp(-2*Math.PI*Math.min(0.45*sr/av,20000)/sr):1;
+      const lp=this.lp;
+      lp[0]+=(sL-lp[0])*a; lp[1]+=(lp[0]-lp[1])*a;
+      lp[2]+=(sR-lp[2])*a; lp[3]+=(lp[2]-lp[3])*a;
+      const g=this.gain*this.vol;
+      oL[i]=lp[1]*g; if(oR!==oL) oR[i]=lp[3]*g;
+      if(this.rec && ((this.frame+i-this.recStart)&63)===0){
+        this.recT.push((this.frame+i-this.recStart)/sr);
+        this.recR.push((this.pos-this.cue)/(this.secPerRot*sr));
+        this.recG.push(this.manualGain>0.5?1:0);
+      }
     }
-    if (currentFrame >= this.reportAt) {
-      this.reportAt = currentFrame + sampleRate / 50;
-      this.port.postMessage({position: this.position, playing: this.transport});
-    }
+    this.frame+=n;
+    if((++this.blocks&3)===0) this.port.postMessage({t:'pos',pos:this.pos,vel:this.vel,gain:this.gain,beat:this.patOn?this.patBeat:-1,motor:this.motorOn});
     return true;
   }
 }
-registerProcessor('scratch-deck', ScratchProcessor);
-</script>
-<script>
-const $ = (id) => document.getElementById(id);
-const wave = $('wave');
-const record = $('record');
-const status = $('status');
-const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-let audio, deck, startup, gesture;
-let sound = makeDemo(44100);
-let name = 'Demo scratch';
-let sampleRate = 44100;
-let cue = 0.16 * sampleRate;
-let position = 0;
-let playing = false;
-let cut = false;
-let loadVersion = 0;
-let envelope = makeEnvelope(sound);
-let transportChangedAt = -Infinity;
+registerProcessor('deck',Deck);
+`;
 
-function makeDemo(rate) {
-  const data = new Float32Array(rate * 2);
-  let seed = 103;
-  for (let i = 0; i < data.length; i++) {
-    const t = i / rate;
-    const phase = (t - 0.16 + 2) % 0.56;
-    const attack = Math.min(1, phase / 0.012);
-    const decay = Math.max(0, 1 - phase / 0.43) ** 2;
-    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0;
-    const buzz = Math.tanh(2.4 * (Math.sin(2 * Math.PI * (118 * t + 5 * Math.sin(2 * t))) +
-      0.32 * Math.sin(2 * Math.PI * 475 * t)));
-    data[i] = attack * decay * (0.47 * buzz + 0.16 * (seed / 2147483648 - 1));
-  }
-  return [data];
-}
+// ===================== STATE =====================
+const $=s=>document.querySelector(s);
+const DEMO='Built-in "ahh"';
+const S={ctx:null,node:null,sr:48000,ch:null,L:null,len:0,cue:0,secPerRot:1.8,name:'—',isDemo:true,loadVersion:0,
+  pos:0,vel:0,gain:1,beat:-1,motorOn:false,
+  faderX:0,curve:0.9,hamster:false,keyFlip:false,
+  mode:'combined',bpm:90,activePat:-1,gateSrc:null,shownPat:0,
+  recording:false,learn:false,midiMap:null};
+const post=m=>S.node&&S.node.port.postMessage(m);
+const set=v=>post({t:'set',v});
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
-function makeEnvelope(channels) {
-  const pixels = 1024;
-  const length = channels[0].length;
-  const peaks = new Float32Array(pixels);
-  for (let x = 0; x < pixels; x++) {
-    const start = Math.floor(x * length / pixels);
-    const end = Math.max(start + 1, Math.floor((x + 1) * length / pixels));
-    for (const channel of channels) {
-      for (let i = start; i < end; i++) peaks[x] = Math.max(peaks[x], Math.abs(channel[i]));
-    }
-  }
-  return peaks;
-}
+// ===================== PATTERNS (beats, rotations relative to cue) =====================
+// 1 rotation = 1.8 s of audio (33⅓ rpm). Motion and fader lanes are independent of the sample.
+function mk(name,interp,m,f){return {name,len:4,interp,m,f};}
+const PATTERNS=[
+  mk('Baby','cos',
+    [0,.5,1,1.5,2,2.5,3,3.5,4].map((b,i)=>[b,i%2?0.25:0]),
+    [[0,1]]),
+  mk('Chirp','cos',
+    [0,.5,1,1.5,2,2.5,3,3.5,4].map((b,i)=>[b,i%2?0.25:0]),
+    [0,1,2,3].flatMap(k=>[[k,1],[k+.25,0],[k+.75,1]])),
+  mk('Transformer','cos',
+    [[0,0],[2,0.6],[4,0]],
+    Array.from({length:16},(_,j)=>[[j*.25,1],[j*.25+.125,0]]).flat()),
+  mk('Flare','cos',
+    [0,1,2,3,4].map((b,i)=>[b,i%2?0.35:0]),
+    [[0,1],...[0,1,2,3].flatMap(k=>[[k+.42,0],[k+.58,1]])]),
+];
+let recorded=null;
 
-function send(type, data = {}) {
-  deck?.port.postMessage({type, ...data});
-}
-
-function controls() {
-  const speed = Number($('speed').value);
-  const pitch = Number($('pitch').value);
-  const fader = cut ? 0 : Number($('fader').value);
-  const sharpness = Number($('sharp').value);
-  $('speedValue').textContent = speed.toFixed(2) + '×';
-  $('pitchValue').textContent = (pitch > 0 ? '+' : '') + pitch + ' st';
-  $('faderValue').textContent = cut ? 'Cut' : Math.round(fader * 100) + '%';
-  $('sharpValue').textContent = Math.round(sharpness * 100) + '%';
-  send('controls', {normalRate: speed * 2 ** (pitch / 12), fader, sharpness});
-}
-
-function seek(frame) {
-  position = clamp(frame, 0, sound[0].length - 1);
-  send('seek', {position});
-  draw();
-}
-
-function setPlaying(value, type = 'transport') {
-  playing = value;
-  transportChangedAt = performance.now();
-  send(type, {playing});
-  $('play').textContent = playing ? 'Pause' : 'Play';
-}
-
-async function startAudio() {
-  if (!startup) {
-    startup = (async () => {
-      audio = new AudioContext({latencyHint:'interactive'});
-      const url = URL.createObjectURL(new Blob([document.getElementById("processor").textContent], {type:'text/javascript'}));
-      try {
-        await Promise.all([audio.resume(), audio.audioWorklet.addModule(url)]);
-        const oldRate = sampleRate;
-        sampleRate = audio.sampleRate;
-        cue *= sampleRate / oldRate;
-        position *= sampleRate / oldRate;
-        sound = makeDemo(sampleRate);
-        envelope = makeEnvelope(sound);
-        deck = new AudioWorkletNode(audio, 'scratch-deck', {outputChannelCount:[2]});
-        deck.port.onmessage = ({data}) => {
-          position = data.position;
-          if (performance.now() - transportChangedAt > 80 && data.playing !== playing) {
-            playing = data.playing;
-            $('play').textContent = playing ? 'Pause' : 'Play';
-          }
-          draw();
-        };
-        deck.connect(audio.destination);
-        send('sample', {channels:sound});
-        send('seek', {position});
-        controls();
-      } finally {
-        URL.revokeObjectURL(url);
+// ===================== AUDIO START (lazy, on first user action) =====================
+let startup=null;
+function ensureAudio(){
+  if(!startup){
+    startup=(async()=>{
+      const ctx=new AudioContext({latencyHint:'interactive'});
+      try{
+        if(!ctx.audioWorklet) throw new Error('AudioWorklet unavailable');
+        const url=URL.createObjectURL(new Blob([WORKLET],{type:'text/javascript'}));
+        try{ await ctx.audioWorklet.addModule(url); } finally{ URL.revokeObjectURL(url); }
+        const node=new AudioWorkletNode(ctx,'deck',{numberOfInputs:0,outputChannelCount:[2]});
+        node.connect(ctx.destination);
+        node.port.onmessage=e=>{const d=e.data;
+          if(d.t==='pos'){S.pos=d.pos;S.vel=d.vel;S.gain=d.gain;S.beat=d.beat;
+            if(d.beat<0&&S.activePat>=0&&!$('#loop').checked){S.activePat=-1;refreshPatBtns();}}
+          else if(d.t==='recData')buildTake(d);};
+        S.ctx=ctx;S.node=node;
+        // push all current UI values into the engine
+        ['pitch','startT','brakeT','vol','handTau','curve'].forEach(id=>$('#'+id).dispatchEvent(new Event('input')));
+        set({mode:S.mode,bpm:S.bpm,patLoop:$('#loop').checked,secPerRot:S.secPerRot,motorOn:S.motorOn});
+        if(S.isDemo&&ctx.sampleRate!==S.sr){
+          const frac=S.len?S.cue/S.len:0;
+          const b=await synthAhh(ctx.sampleRate);
+          setSound([b.getChannelData(0)],DEMO,ctx.sampleRate,true);
+          if(frac)setCue(Math.round(frac*S.len));
+        } else sendSound();
+        await ctx.resume();
+        const lat=((ctx.baseLatency||0)+(ctx.outputLatency||0))*1000;
+        $('#lat').textContent=lat?`output latency ≈ ${lat.toFixed(0)} ms`:'';
+        status('Ready');
+        initMidi();
+      }catch(err){
+        ctx.close().catch(()=>{});
+        throw err;
       }
-    })().catch((error) => {
-      status.textContent = 'Audio could not start. Try opening this file in Edge or Chrome.';
-      audio?.close().catch(() => {});
-      startup = undefined;
-      throw error;
+    })().catch(err=>{
+      console.error(err);
+      S.ctx=null;S.node=null;startup=null;
+      status('Audio could not start. Open this file in Chrome or Edge.',true);
+      throw err;
     });
   }
-  await startup;
-  if (audio.state !== 'running') await audio.resume();
+  return startup.then(async()=>{if(S.ctx.state!=='running')await S.ctx.resume();});
+}
+const ready=()=>ensureAudio().then(()=>true,()=>false);
+const withAudio=fn=>async(...a)=>{if(await ready())fn(...a);};
+
+// ===================== UI WIRING =====================
+const bindRange=(id,fmt,fn)=>{const el=$('#'+id),o=$('#'+id+'O');const u=()=>{if(o)o.textContent=fmt(+el.value);fn(+el.value);};el.addEventListener('input',u);u();};
+function speedFromPitch(){return 1+(+$('#pitch').value)*(+$('#range').value);}
+bindRange('pitch',v=>((speedFromPitch()-1)*100).toFixed(1)+'%',()=>set({speed:speedFromPitch()}));
+$('#range').addEventListener('change',()=>{$('#pitch').dispatchEvent(new Event('input'));});
+$('#pitchReset').onclick=()=>{$('#pitch').value=0;$('#pitch').dispatchEvent(new Event('input'));};
+bindRange('startT',v=>Math.round(v*1000)+'ms',v=>set({startT:v}));
+bindRange('brakeT',v=>Math.round(v*1000)+'ms',v=>set({brakeT:v}));
+bindRange('vol',v=>Math.round(v*100)+'%',v=>set({vol:v}));
+bindRange('handTau',v=>v+'ms',v=>set({handTau:v/1000}));
+bindRange('linTravel',v=>v.toFixed(2)+' rot',()=>{});
+bindRange('curve',v=>Math.round(v*100)+'%',v=>{S.curve=v;pushFader();});
+$('#hamster').onchange=e=>{S.hamster=e.target.checked;pushFader();};
+$('#mode').onchange=e=>{S.mode=e.target.value;set({mode:S.mode});};
+$('#bpm').onchange=e=>{S.bpm=clamp(+e.target.value||90,40,220);e.target.value=S.bpm;set({bpm:S.bpm});};
+$('#loop').onchange=e=>set({patLoop:e.target.checked});
+const releaseMode=()=>document.querySelector('input[name=rel]:checked').value;
+// After a mouse/touch click, drop focus from the button so Space stays the transport key.
+// Keyboard activation (detail 0) keeps focus for keyboard users.
+document.addEventListener('click',e=>{if(e.detail>0){const a=document.activeElement;if(a&&a.tagName==='BUTTON')a.blur();}});
+
+function setMotor(on){
+  if(on&&S.len&&(S.pos>=S.len-2||S.pos<0))jumpCue();
+  S.motorOn=on;set({motorOn:on});
+  const b=$('#play');b.textContent=on?'■ Stop':'▶ Start';b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);
+}
+$('#play').onclick=withAudio(()=>setMotor(!S.motorOn));
+function jumpCue(){S.pos=S.cue;post({t:'jump',pos:S.cue});}
+$('#cueBtn').onclick=withAudio(jumpCue);
+
+// ---- cue ----
+function setCue(frame){
+  if(!S.len)return;
+  S.cue=clamp(Math.round(frame),0,S.len-1);
+  set({cue:S.cue});jumpCue();updateCueUi();
+}
+function updateCueUi(){
+  $('#cueTime').textContent=S.len?`cue ${(S.cue/S.sr).toFixed(2)} s`:'';
+  $('#wave').setAttribute('aria-valuenow',S.len?Math.round(S.cue/(S.len-1)*100):0);
+  $('#wave').setAttribute('aria-valuetext',S.len?`${(S.cue/S.sr).toFixed(2)} seconds`:'no sample');
+}
+(()=>{const c=$('#wave');
+  c.addEventListener('pointerdown',e=>{if(!S.len)return;const r=c.getBoundingClientRect();setCue((e.clientX-r.left)/r.width*(S.len-1));});
+  c.addEventListener('keydown',e=>{
+    if(!S.len)return;
+    const step=S.sr*(e.shiftKey?0.1:0.01);
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown'){e.preventDefault();setCue(S.cue-step);}
+    else if(e.key==='ArrowRight'||e.key==='ArrowUp'){e.preventDefault();setCue(S.cue+step);}
+    else if(e.key==='Home'){e.preventDefault();setCue(0);}
+    else if(e.key==='End'){e.preventDefault();setCue(S.len-1);}
+  });
+})();
+
+// ---- crossfader ----
+function faderGain(){
+  const open=S.hamster?S.faderX:1-S.faderX;          // distance from the closed edge, 0..1
+  const w=1-0.97*S.curve;                             // travel needed to reach full volume
+  let g=Math.min(1,open/w);
+  if(S.keyFlip) g=g>0.5?0:1;
+  return g;
+}
+function pushFader(){
+  const g=faderGain();
+  set({manualGain:g});
+  $('#knob').style.left=`calc(14px + ${S.faderX} * (100% - 28px))`;
+  $('#gainTxt').textContent=S.keyFlip?'cut (X)':'gain '+g.toFixed(2);
+  const f=$('#fader');f.setAttribute('aria-valuenow',Math.round(S.faderX*100));f.setAttribute('aria-valuetext',`gain ${Math.round(g*100)}%`);
+}
+(()=>{const f=$('#fader');let id=null;
+  const mv=e=>{const r=f.getBoundingClientRect();S.faderX=clamp((e.clientX-r.left-14)/(r.width-28),0,1);pushFader();};
+  f.addEventListener('pointerdown',e=>{if(id!==null||e.button!==0)return;id=e.pointerId;try{f.setPointerCapture(id);}catch(_){}mv(e);});
+  f.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e);});
+  const up=e=>{if(e.pointerId===id)id=null;};
+  f.addEventListener('pointerup',up);f.addEventListener('pointercancel',up);f.addEventListener('lostpointercapture',up);
+  f.addEventListener('keydown',e=>{
+    const step=e.shiftKey?0.1:0.02;let x=S.faderX;
+    if(e.key==='ArrowLeft'||e.key==='ArrowDown')x-=step;
+    else if(e.key==='ArrowRight'||e.key==='ArrowUp')x+=step;
+    else if(e.key==='Home')x=0; else if(e.key==='End')x=1; else return;
+    e.preventDefault();S.faderX=clamp(x,0,1);pushFader();
+  });
+})();
+pushFader();
+
+// ---- patterns ----
+const patBtns=[];
+PATTERNS.forEach((p,i)=>{const b=document.createElement('button');b.textContent=`${i+1} ${p.name}`;b.setAttribute('aria-pressed','false');b.onclick=withAudio(()=>togglePat(i,'button'));$('#patBtns').appendChild(b);patBtns.push(b);});
+const recPatBtn=document.createElement('button');recPatBtn.textContent='Recorded take';recPatBtn.disabled=true;recPatBtn.setAttribute('aria-pressed','false');
+recPatBtn.onclick=withAudio(()=>togglePat(4,'button'));$('#patBtns').appendChild(recPatBtn);patBtns.push(recPatBtn);
+const patByIndex=i=>i===4?recorded:PATTERNS[i];
+function startPat(i,src){const p=patByIndex(i);if(!p)return;
+  if(S.mode==='live'){status('Live mode: patterns are off. Switch Mode to play them.');return;}
+  S.activePat=i;S.gateSrc=src;S.shownPat=i;post({t:'pat',pat:p});refreshPatBtns();}
+function stopPat(){S.activePat=-1;S.gateSrc=null;post({t:'patStop'});refreshPatBtns();}
+function togglePat(i,src){S.activePat===i?stopPat():startPat(i,src);}
+function refreshPatBtns(){patBtns.forEach((b,i)=>{const on=i===S.activePat;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});}
+
+// ---- record take ----
+function setRec(on){S.recording=on;post({t:'rec',on});const b=$('#recBtn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.textContent=on?'■ Stop take':'● Record take';}
+$('#recBtn').onclick=withAudio(()=>setRec(!S.recording));
+function buildTake(d){
+  if(!d.T.length){return;}
+  const bps=S.bpm/60, m=[], f=[];
+  let last=-1;
+  for(let i=0;i<d.T.length;i++){
+    const b=d.T[i]*bps; m.push([b,d.R[i]]);
+    if(d.G[i]!==last){f.push([b,d.G[i]]);last=d.G[i];}
+  }
+  const len=Math.max(1,Math.ceil(m[m.length-1][0]));
+  recorded={name:'Recorded',len,interp:'lin',m,f};
+  recPatBtn.disabled=false;S.shownPat=4;
+  $('#recInfo').textContent=`Take: ${len} beat${len>1?'s':''} at ${S.bpm} BPM, ${f.length} fader events. Press "Recorded take" to play it.`;
 }
 
-function draw() {
-  const bounds = wave.getBoundingClientRect();
-  const scale = devicePixelRatio || 1;
-  const width = Math.round(bounds.width * scale);
-  const height = Math.round(bounds.height * scale);
-  if (wave.width !== width) wave.width = width;
-  if (wave.height !== height) wave.height = height;
-  const ctx = wave.getContext('2d');
-  const middle = height / 2;
-  ctx.clearRect(0, 0, width, height);
-  ctx.fillStyle = '#526650';
-  ctx.fillRect(0, middle, width, scale);
-  ctx.strokeStyle = '#91ad81';
-  ctx.beginPath();
-  for (let i = 0; i < envelope.length; i++) {
-    const x = i * width / envelope.length;
-    const y = envelope[i] * middle * 0.92;
-    ctx.moveTo(x, middle - y);
-    ctx.lineTo(x, middle + y);
+// ---- status ----
+let stT;function status(t,sticky){$('#status').textContent=t;clearTimeout(stT);if(!sticky)stT=setTimeout(()=>$('#status').textContent='',6000);}
+
+// ===================== SAMPLE LOADING =====================
+function autoCue(L,sr){for(let i=0;i<L.length;i++){if(Math.abs(L[i])>0.02)return Math.max(0,i-Math.round(sr*0.004));}return 0;}
+function setSound(chs,name,rate,isDemo){
+  S.ch=chs;S.L=chs[0];S.len=chs[0].length;S.sr=rate;S.isDemo=isDemo;S.name=name;
+  S.cue=autoCue(S.L,rate);S.pos=S.cue;
+  $('#sampleName').textContent=`${name} (${(S.len/rate).toFixed(2)} s)`;
+  sendSound();buildWave();updateCueUi();
+}
+function sendSound(){
+  if(!S.node||!S.ch)return;
+  post({t:'buf',L:S.ch[0],R:S.ch[1]||null,cue:S.cue});   // structured clone: the engine gets its own copy
+  set({cue:S.cue});
+}
+async function loadFile(file){
+  const v=++S.loadVersion;
+  if(file.size>64*1024*1024){status(`Choose an audio file under 64 MB. Still loaded: ${S.name}`,true);return;}
+  status(`Loading ${file.name}…`,true);
+  if(!(await ready()))return;
+  try{
+    const ab=await S.ctx.decodeAudioData(await file.arrayBuffer());
+    if(v!==S.loadVersion)return;                       // a newer load started meanwhile
+    if(ab.length<2||ab.duration>120)throw new Error('Use a sample up to two minutes long.');
+    if(grabId!==null)endGrab(grabId,true);
+    setMotor(false);
+    const chs=[ab.getChannelData(0).slice()];if(ab.numberOfChannels>1)chs.push(ab.getChannelData(1).slice());
+    setSound(chs,file.name,ab.sampleRate,false);
+    status(`Loaded ${file.name}`);
+  }catch(e){
+    const why=e&&e.message?e.message.replace(/\.?$/,'. '):'';
+    if(v===S.loadVersion)status(`Could not load ${file.name}. ${why}Still loaded: ${S.name}`,true);
   }
-  ctx.stroke();
-  const max = Math.max(1, sound[0].length - 1);
-  ctx.fillStyle = '#ffb778';
-  ctx.fillRect(Math.min(width - scale, cue / max * width), 0, 2 * scale, height);
-  ctx.fillStyle = '#d7ffa0';
-  ctx.fillRect(Math.min(width - scale, position / max * width), 0, scale, height);
-  $('disc').style.transform = 'rotate(' + (position / sampleRate * 200 % 360) + 'deg)';
-  $('cueTime').textContent = 'Cue ' + (cue / sampleRate).toFixed(2) + ' s';
-  wave.setAttribute('aria-valuenow', Math.round(cue / max * 100));
+}
+$('#loadBtn').onclick=()=>$('#file').click();
+$('#file').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)loadFile(f);};
+addEventListener('dragover',e=>{e.preventDefault();$('#drop').style.display='block';});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#drop').style.display='none';});
+addEventListener('drop',e=>{e.preventDefault();$('#drop').style.display='none';const f=e.dataTransfer.files[0];if(f)loadFile(f);});
+
+async function synthAhh(sr){
+  // Built-in test sample: a formant-synthesised "ahh" with silence before it (cue sits on the attack).
+  const oc=new OfflineAudioContext(1,Math.round(sr*2.2),sr);
+  const o=oc.createOscillator();o.type='sawtooth';
+  o.frequency.setValueAtTime(155,0.3);o.frequency.linearRampToValueAtTime(118,1.25);
+  const env=oc.createGain();env.gain.setValueAtTime(0,0);env.gain.setValueAtTime(0,0.3);
+  env.gain.linearRampToValueAtTime(1,0.315);env.gain.setValueAtTime(1,0.9);env.gain.linearRampToValueAtTime(0,1.3);
+  [[800,10,1],[1150,12,0.6],[2900,20,0.3]].forEach(([fr,q,g])=>{const bp=oc.createBiquadFilter();bp.type='bandpass';bp.frequency.value=fr;bp.Q.value=q;const gg=oc.createGain();gg.gain.value=g;o.connect(bp);bp.connect(gg);gg.connect(env);});
+  env.connect(oc.destination);o.start(0.3);o.stop(1.35);
+  const b=await oc.startRendering();const d=b.getChannelData(0);let pk=0;for(const x of d)pk=Math.max(pk,Math.abs(x));for(let i=0;i<d.length;i++)d[i]*=0.9/pk;
+  return b;
 }
 
-function setCue(frame) {
-  cue = clamp(frame, 0, sound[0].length - 1);
-  seek(cue);
+// ===================== MIDI =====================
+async function initMidi(){
+  if(!navigator.requestMIDIAccess){$('#midiStat').textContent='MIDI: not supported in this browser';return;}
+  try{
+    const acc=await navigator.requestMIDIAccess();
+    const hook=()=>{let n=0;acc.inputs.forEach(inp=>{inp.onmidimessage=onMidi;n++;});$('#midiStat').textContent=`MIDI: ${n} input${n===1?'':'s'}`;};
+    hook();acc.onstatechange=hook;
+  }catch(e){$('#midiStat').textContent='MIDI: blocked';}
+}
+function onMidi(e){
+  const [st,d1,d2]=e.data, type=st&0xf0, ch=st&0x0f;
+  if(type===0xB0){
+    if(S.learn){S.midiMap={ch,cc:d1};setLearn(false);$('#learn').textContent=`Fader = CC${d1} ch${ch+1}`;return;}
+    if(S.midiMap&&S.midiMap.ch===ch&&S.midiMap.cc===d1){S.faderX=d2/127;pushFader();}
+  } else if(type===0x90&&d2>0&&d1>=60&&d1<=63){$('#latch').checked?togglePat(d1-60,'midi'):startPat(d1-60,'midi');}
+  else if((type===0x80||(type===0x90&&d2===0))&&d1>=60&&d1<=63){if(!$('#latch').checked&&S.activePat===d1-60)stopPat();}
+}
+function setLearn(on){S.learn=on;const b=$('#learn');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);if(on)b.textContent='Move a MIDI control…';}
+$('#learn').onclick=()=>{setLearn(!S.learn);if(!S.learn)$('#learn').textContent='MIDI learn fader';};
+
+// ===================== KEYBOARD =====================
+addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.altKey||e.metaKey)return;
+  if(e.target.tagName==='INPUT'&&e.target.type==='number')return;
+  const k=e.key.toLowerCase();
+  if(k===' '){e.preventDefault();if(!e.repeat)withAudio(()=>setMotor(!S.motorOn))();}
+  else if(k==='q'){if(!e.repeat)withAudio(jumpCue)();}
+  else if(k==='x'){if(!S.keyFlip){S.keyFlip=true;pushFader();}}
+  else if(k==='r'){if(!e.repeat)withAudio(()=>setRec(!S.recording))();}
+  else if(k>='1'&&k<='4'&&k.length===1){if(!e.repeat){const i=+k-1;withAudio(()=>$('#latch').checked?togglePat(i,'key'):startPat(i,'key'))();}}
+});
+addEventListener('keyup',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='x'){if(S.keyFlip){S.keyFlip=false;pushFader();}}
+  else if(k>='1'&&k<='4'&&k.length===1){if(!$('#latch').checked&&S.activePat===+k-1&&S.gateSrc==='key')stopPat();}
+});
+// Losing focus means key-ups and pointer-ups never arrive: let go of everything that is held.
+addEventListener('blur',()=>{
+  if(grabId!==null)endGrab(grabId,true);
+  if(S.keyFlip){S.keyFlip=false;pushFader();}
+  if(S.gateSrc==='key'&&!$('#latch').checked)stopPat();
+});
+
+// ===================== RECORD (platter) INPUT =====================
+const rec=$('#rec');
+let grabId=null,grabReady=false,lastAng=0,lastX=0,accum=0,grabRot=0,grabX=0;
+function angleOf(e){const r=rec.getBoundingClientRect();return Math.atan2(e.clientY-(r.top+r.height/2),e.clientX-(r.left+r.width/2));}
+rec.addEventListener('pointerdown',e=>{
+  if(grabId!==null||e.button!==0)return;
+  e.preventDefault();
+  const id=e.pointerId;grabId=id;grabReady=false;
+  try{rec.setPointerCapture(id);}catch(_){}
+  rec.classList.add('grab');
+  lastAng=angleOf(e);lastX=e.clientX;accum=0;
+  ready().then(ok=>{
+    if(grabId!==id)return;
+    if(!ok){endGrab(id,true);return;}
+    grabReady=true;accum=0;grabX=lastX;grabRot=S.pos/S.sr/S.secPerRot;
+    post({t:'grab'});
+  });
+});
+rec.addEventListener('pointermove',e=>{
+  if(e.pointerId!==grabId)return;
+  const evs=(e.getCoalescedEvents&&e.getCoalescedEvents().length)?e.getCoalescedEvents():[e];
+  if($('#mapping').value==='lin'){
+    lastX=evs[evs.length-1].clientX;
+    if(grabReady){const r=rec.getBoundingClientRect();accum=(lastX-grabX)/r.width*(+$('#linTravel').value)*2*Math.PI;}
+  } else {
+    for(const ev of evs){let a=angleOf(ev),d=a-lastAng;if(d>Math.PI)d-=2*Math.PI;else if(d<-Math.PI)d+=2*Math.PI;if(grabReady)accum+=d;lastAng=a;}
+    lastX=evs[evs.length-1].clientX;
+  }
+  if(grabReady)post({t:'hand',d:accum/(2*Math.PI)});
+});
+function endGrab(id,cancel){
+  if(id!==grabId)return;
+  const wasReady=grabReady;grabId=null;grabReady=false;rec.classList.remove('grab');
+  if(!wasReady)return;
+  const stop=!cancel&&releaseMode()==='stop';      // a cancelled grab never stops the motor
+  post({t:'release',stop});if(stop)setMotor(false);
+}
+rec.addEventListener('pointerup',e=>endGrab(e.pointerId,false));
+rec.addEventListener('pointercancel',e=>endGrab(e.pointerId,true));
+rec.addEventListener('lostpointercapture',e=>endGrab(e.pointerId,true));
+rec.addEventListener('contextmenu',e=>e.preventDefault());
+
+// ===================== DRAWING =====================
+const dpr=()=>window.devicePixelRatio||1;
+function fit(c){const w=Math.round(c.clientWidth*dpr()),h=Math.round(c.clientHeight*dpr());if(c.width!==w||c.height!==h){c.width=w;c.height=h;return true;}return false;}
+let waveImg=null;
+function buildWave(){
+  const c=$('#wave');fit(c);const W=c.width,H=c.height;
+  waveImg=document.createElement('canvas');waveImg.width=W;waveImg.height=H;
+  const g=waveImg.getContext('2d');if(!S.L||!W)return;
+  g.fillStyle='#5a6270';const step=S.len/W;
+  for(let x=0;x<W;x++){let mn=1,mx=-1;const a=Math.floor(x*step),b=Math.min(S.len,Math.floor((x+1)*step)+1);
+    for(let i=a;i<b;i+=Math.max(1,(b-a)>>6)){const v=S.L[i];if(v<mn)mn=v;if(v>mx)mx=v;}
+    g.fillRect(x,H/2-mx*H/2*0.95,1,Math.max(1,(mx-mn)*H/2*0.95));}
+}
+addEventListener('resize',()=>buildWave());
+
+function drawWave(){
+  const c=$('#wave');if(fit(c)||!waveImg)buildWave();const g=c.getContext('2d');const W=c.width,H=c.height;
+  g.clearRect(0,0,W,H);if(waveImg)g.drawImage(waveImg,0,0);
+  if(!S.len)return;
+  const x=v=>clamp(v/S.len*W,0,W-1);
+  g.fillStyle='#3fc1c9';g.fillRect(x(S.cue)-1,0,2*dpr(),H);
+  g.fillStyle='#ff6a2b';g.fillRect(x(S.pos)-1,0,2*dpr(),H);
+}
+function drawRecord(){
+  const c=rec;fit(c);const g=c.getContext('2d'),W=c.width,R=W/2;
+  g.clearRect(0,0,W,W);
+  const rot=grabReady?grabRot+accum/(2*Math.PI):S.pos/S.sr/S.secPerRot;
+  g.save();g.translate(R,R);
+  g.fillStyle='#08090b';g.beginPath();g.arc(0,0,R*0.98,0,7);g.fill();
+  g.strokeStyle='#1c1f25';g.lineWidth=1*dpr();
+  for(let r=R*0.42;r<R*0.95;r+=R*0.035){g.beginPath();g.arc(0,0,r,0,7);g.stroke();}
+  g.rotate(rot*2*Math.PI);
+  const gr=g.createLinearGradient(-R,0,R,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.5,'#ffffff12');gr.addColorStop(1,'#ffffff00');
+  g.fillStyle=gr;g.beginPath();g.moveTo(0,0);g.arc(0,0,R*0.95,-0.25,0.25);g.fill();g.beginPath();g.moveTo(0,0);g.arc(0,0,R*0.95,Math.PI-0.25,Math.PI+0.25);g.fill();
+  g.fillStyle='#ff6a2b';g.beginPath();g.arc(0,0,R*0.32,0,7);g.fill();
+  g.fillStyle='#111';g.font=`700 ${R*0.08}px Segoe UI`;g.textAlign='center';g.fillText('LWO',0,-R*0.12);
+  g.fillStyle='#fff';g.fillRect(-R*0.012,-R*0.95,R*0.024,R*0.5); // sticker marker
+  g.fillStyle='#ccc';g.beginPath();g.arc(0,0,R*0.025,0,7);g.fill();
+  g.restore();
+}
+function drawLanes(){
+  const c=$('#lanes');fit(c);const g=c.getContext('2d'),W=c.width,H=c.height,P=8*dpr();
+  g.clearRect(0,0,W,H);
+  const p=S.shownPat===4?recorded:PATTERNS[S.shownPat];
+  g.fillStyle='#8b929c';g.font=`${11*dpr()}px Segoe UI`;
+  if(!p){g.fillText('No pattern',P,P+10*dpr());return;}
+  const mH=H*0.62, fY=mH+P, fH=H-fY-P;
+  const xb=b=>P+b/p.len*(W-2*P);
+  g.strokeStyle='#2c3038';g.lineWidth=1;
+  for(let b=0;b<=p.len*4;b++){g.globalAlpha=b%4===0?1:0.4;g.beginPath();g.moveTo(xb(b/4),P);g.lineTo(xb(b/4),H-P);g.stroke();}
+  g.globalAlpha=1;
+  let mn=0,mx=0;for(const [,r] of p.m){mn=Math.min(mn,r);mx=Math.max(mx,r);}if(mx-mn<0.05)mx=mn+0.05;
+  const yr=r=>P+(1-(r-mn)/(mx-mn))*(mH-2*P);
+  g.strokeStyle='#ff6a2b';g.lineWidth=2*dpr();g.beginPath();
+  const N=Math.min(800,Math.round(W/2));
+  for(let i=0;i<=N;i++){const b=i/N*p.len;const r=evalMotionMain(p,b);i?g.lineTo(xb(b),yr(r)):g.moveTo(xb(b),yr(r));}
+  g.stroke();
+  g.fillStyle='#3fc1c9';
+  for(let i=0;i<p.f.length;i++){const [b,o]=p.f[i];if(!o)continue;const e=i+1<p.f.length?p.f[i+1][0]:p.len;g.fillRect(xb(b),fY,xb(e)-xb(b),fH);}
+  g.fillStyle='#8b929c';g.fillText(`${p.name} — record motion (rotations from cue)`,P,P+10*dpr());g.fillText('fader open',P,fY-3*dpr());
+  if(S.beat>=0&&S.activePat===S.shownPat){g.fillStyle='#fff';g.fillRect(xb(S.beat),P,2*dpr(),H-2*P);}
+}
+function evalMotionMain(p,b){const m=p.m;let lo=0,hi=m.length-1;if(b<=m[0][0])return m[0][1];if(b>=m[hi][0])return m[hi][1];
+  while(hi-lo>1){const mid=(lo+hi)>>1;if(m[mid][0]<=b)lo=mid;else hi=mid;}let t=(b-m[lo][0])/((m[hi][0]-m[lo][0])||1);if(p.interp==='cos')t=(1-Math.cos(Math.PI*t))/2;return m[lo][1]+(m[hi][1]-m[lo][1])*t;}
+function frame(){
+  drawWave();drawRecord();drawLanes();
+  $('#speedTxt').textContent='speed '+(S.vel>=0?' ':'')+S.vel.toFixed(2)+'×';
+  $('#gainbar').style.width=(S.gain*100)+'%';
+  requestAnimationFrame(frame);
 }
 
-wave.addEventListener('pointerdown', (event) => {
-  const bounds = wave.getBoundingClientRect();
-  setCue((event.clientX - bounds.left) / bounds.width * (sound[0].length - 1));
-});
-wave.addEventListener('keydown', (event) => {
-  if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-    event.preventDefault();
-    setCue(cue + (event.key === 'ArrowLeft' ? -1 : 1) * sampleRate * 0.01);
-  }
-});
-$('cue').addEventListener('click', () => seek(cue));
-$('play').addEventListener('click', async () => {
-  try {
-    await startAudio();
-    if (!playing && position >= sound[0].length - 1) seek(cue);
-    setPlaying(!playing);
-  } catch {
-    // startAudio provides the error message.
-  }
-});
-
-record.addEventListener('pointerdown', async (event) => {
-  if (gesture || event.button !== 0) return;
-  event.preventDefault();
-  const active = {id:event.pointerId, x:event.clientX, time:event.timeStamp, ready:false};
-  gesture = active;
-  record.setPointerCapture(event.pointerId);
-  record.classList.add('grabbed');
-  try {
-    await startAudio();
-    if (gesture !== active) return;
-    active.ready = true;
-    send('grab');
-  } catch {
-    endGesture(event, true);
-  }
-});
-record.addEventListener('pointermove', (event) => {
-  if (gesture?.id !== event.pointerId) return;
-  const dt = clamp((event.timeStamp - gesture.time) / 1000, 0.004, 0.05);
-  const dx = event.clientX - gesture.x;
-  gesture.x = event.clientX;
-  gesture.time = event.timeStamp;
-  if (gesture.ready) {
-    const seconds = dx / record.clientWidth * 0.85;
-    send('move', {rate:clamp(seconds / dt, -8, 8), duration:dt});
-  }
-});
-function endGesture(event, canceled = false) {
-  if (gesture?.id !== event.pointerId) return;
-  if (gesture.ready) setPlaying(!canceled && $('release').value === 'resume', 'release');
-  gesture = undefined;
-  record.classList.remove('grabbed');
-}
-record.addEventListener('pointerup', (event) => endGesture(event));
-record.addEventListener('pointercancel', (event) => endGesture(event, true));
-record.addEventListener('lostpointercapture', (event) => endGesture(event, true));
-
-for (const id of ['speed', 'pitch', 'fader', 'sharp']) $(id).addEventListener('input', controls);
-window.addEventListener('keydown', (event) => {
-  if (event.code !== 'KeyX' || event.altKey || event.ctrlKey || event.metaKey || cut) return;
-  cut = true;
-  controls();
-});
-window.addEventListener('keyup', (event) => {
-  if (event.code !== 'KeyX' || !cut) return;
-  cut = false;
-  controls();
-});
-window.addEventListener('blur', () => {
-  if (gesture) endGesture({pointerId:gesture.id}, true);
-  if (cut) {
-    cut = false;
-    controls();
-  }
-});
-
-$('file').addEventListener('change', async (event) => {
-  const file = event.target.files[0];
-  event.target.value = '';
-  if (!file) return;
-  const version = ++loadVersion;
-  if (file.size > 64 * 1024 * 1024) {
-    status.textContent = 'Choose an audio file under 64 MB. Still loaded: ' + name;
-    return;
-  }
-  status.textContent = 'Loading ' + file.name + '…';
-  try {
-    await startAudio();
-    const decoded = await audio.decodeAudioData(await file.arrayBuffer());
-    if (version !== loadVersion) return;
-    if (decoded.length < 2 || decoded.duration > 120) throw new Error('Use a sample up to two minutes long.');
-    const channels = Array.from({length:Math.min(2, decoded.numberOfChannels)}, (_, index) =>
-      decoded.getChannelData(index).slice());
-    const peaks = makeEnvelope(channels);
-    if (gesture) endGesture({pointerId:gesture.id}, true);
-    sound = channels;
-    envelope = peaks;
-    name = file.name;
-    cue = 0;
-    setPlaying(false);
-    send('sample', {channels});
-    seek(0);
-    status.textContent = name + ' · ' + decoded.duration.toFixed(2) + ' s';
-  } catch (error) {
-    if (version === loadVersion) status.textContent = 'Could not load ' + file.name + '. ' +
-      error.message + ' Still loaded: ' + name;
-  }
-});
-controls();
-seek(cue);
-new ResizeObserver(draw).observe(wave);
+// ===================== BOOT =====================
+// The demo sample renders offline (no audio permission needed), so the waveform shows at once.
+// Audio itself starts on the first click, drag or key press.
+synthAhh(48000).then(b=>{if(!S.ch)setSound([b.getChannelData(0)],DEMO,48000,true);}).catch(()=>status('Could not build the demo sample.',true));
+requestAnimationFrame(frame);
 </script>
+</body>
 </html>
-
-

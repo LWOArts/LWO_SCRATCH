@@ -39,9 +39,6 @@ Two decks, effects, independent pitch and time processing, and validation in add
 
 ## Status
 
-Two browser prototypes are available for comparison. Open either one in Chrome or Edge; nothing needs installing.
+[`LWO_SCRATCH.html`](LWO_SCRATCH.html) is a playable browser prototype covering milestone 1 and most of milestone 2. Open it in Chrome or Edge; nothing needs installing. [`NOTES.md`](NOTES.md) covers how to use it, proposed answers to the open decisions above, and gaps in the brief.
 
-- [`LWO_SCRATCH.html`](LWO_SCRATCH.html): single-deck prototype (milestone 1).
-- [`claude-prototype/prototype.html`](claude-prototype/prototype.html): single-deck prototype plus the pattern engine (milestones 1 and most of 2). Its notes, with proposed answers to the open decisions above, are in [`claude-prototype/NOTES.md`](claude-prototype/NOTES.md).
-
-The compiled VST3 is pending.
+Still to do: the pattern editor (lanes are view-only for now), DAW tempo sync, and the compiled VST3.
